@@ -178,7 +178,7 @@
 }
 
 .atlas-map--modern .maplibregl-map {
-  background-color: #e9ede8;
+  background-color: #edf3f7;
 }
 
 .atlas-map--compact .maplibregl-map {
@@ -232,9 +232,13 @@
   letter-spacing: 0.26em;
 }
 
-/* Modern basemap already carries its own place labels; hide duplicate watermarks. */
+/* Clean Print Plate keeps crisp subtle regional watermarks too. */
 .atlas-map--modern .atlas-watermark {
-  display: none;
+  color: #5c6775;
+  opacity: 0.36;
+  text-shadow:
+    0 0 6px rgba(255, 255, 255, 0.95),
+    0 0 2px rgba(255, 255, 255, 0.9);
 }
 
 /* Crisp core dialect landmark labels */

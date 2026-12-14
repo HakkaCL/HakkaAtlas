@@ -36,67 +36,72 @@ import { withAlpha } from "../utils/colors";
 /*  Constants                                                          */
 /* ------------------------------------------------------------------ */
 
-const CARTO_VOYAGER_TILES = "https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png";
-const ESRI_LIGHT_GRAY_TILES =
-  "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}";
-const ESRI_LIGHT_GRAY_REF_TILES =
-  "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}";
-const CARTO_PROBE_TILE =
-  "https://a.basemaps.cartocdn.com/rastertiles/voyager/3/6/3@2x.png";
-
-type ModernTileMode = "carto" | "esri";
-
-let modernTileModePromise: Promise<ModernTileMode> | null = null;
-
-function probeTileImage(url: string, timeoutMs = 4200): Promise<HTMLImageElement | null> {
-  return new Promise((resolve) => {
-    if (typeof window === "undefined" || typeof Image === "undefined") {
-      resolve(null);
-      return;
-    }
-    const img = new Image();
-    let settled = false;
-    const timer = window.setTimeout(() => {
-      if (settled) return;
-      settled = true;
-      resolve(null);
-    }, timeoutMs);
-    const finish = (ok: boolean) => {
-      if (settled) return;
-      settled = true;
-      window.clearTimeout(timer);
-      resolve(ok ? img : null);
-    };
-    img.onload = () => finish(true);
-    img.onerror = () => finish(false);
-    img.crossOrigin = "anonymous";
-    img.src = url;
-  });
+interface VectorBasemapTheme {
+  background: string;
+  graticule: string;
+  graticuleOpacity: number;
+  worldFill: string;
+  worldOutline: string;
+  chinaFill: string;
+  rivers: string;
+  riversWidth: number;
+  riversOpacity: number;
+  provinces: string;
+  provincesWidth: number;
+  sars: string;
+  chinaOutline: string;
+  chinaOutlineWidth: number;
+  tenDash: string;
 }
 
-/**
- * Carto Voyager now serves "API KEY REQUIRED" placeholder tiles (256×256) to
- * keyless clients, whereas genuine @2x Voyager tiles are 512×512. Probe once
- * and gracefully fall back to the keyless Esri Light Gray modern basemap when
- * Carto tiles are unavailable, keeping the modern style crisp everywhere.
- */
-function resolveModernTileMode(): Promise<ModernTileMode> {
-  if (!modernTileModePromise) {
-    modernTileModePromise = probeTileImage(CARTO_PROBE_TILE).then((img) =>
-      img && img.naturalWidth >= 400 ? ("carto" as const) : ("esri" as const),
-    );
-  }
-  return modernTileModePromise;
-}
+const EDITORIAL_THEME: VectorBasemapTheme = {
+  background: "#DDE6EC",
+  graticule: "#C8D4DD",
+  graticuleOpacity: 0.55,
+  worldFill: "#EBE6DC",
+  worldOutline: "#C4BDB1",
+  chinaFill: "#F6F2EA",
+  rivers: "#B3C9D7",
+  riversWidth: 0.8,
+  riversOpacity: 0.84,
+  provinces: "#CFC7B7",
+  provincesWidth: 0.75,
+  sars: "#C0B8AA",
+  chinaOutline: "#A49B8C",
+  chinaOutlineWidth: 1.05,
+  tenDash: "#8B8172",
+};
 
-const EDITORIAL_LAYER_IDS = [
-  "base-graticule",
-  "base-land-fill",
-  "base-land-outline",
-  "base-rivers",
-  "base-provinces",
-  "base-borders",
-] as const;
+const COMPACT_EDITORIAL_THEME: VectorBasemapTheme = {
+  ...EDITORIAL_THEME,
+  background: "#CFE0EB",
+  worldFill: "#E5DFD3",
+  chinaFill: "#F2ECE0",
+  rivers: "#8DB3C8",
+  riversWidth: 1.1,
+  provinces: "#C2B8A6",
+  provincesWidth: 0.85,
+  chinaOutline: "#9B9182",
+  chinaOutlineWidth: 1.15,
+};
+
+const CLEAN_PLATE_THEME: VectorBasemapTheme = {
+  background: "#EDF3F7",
+  graticule: "#DCE5ED",
+  graticuleOpacity: 0.65,
+  worldFill: "#F3F5F7",
+  worldOutline: "#D4DCE3",
+  chinaFill: "#FFFFFF",
+  rivers: "#CFE0EC",
+  riversWidth: 0.65,
+  riversOpacity: 0.55,
+  provinces: "#CFD7DF",
+  provincesWidth: 0.72,
+  sars: "#C4CDD6",
+  chinaOutline: "#8D9AA7",
+  chinaOutlineWidth: 1.0,
+  tenDash: "#7A8896",
+};
 
 const OVERLAY_SOURCE_IDS = ["isogloss-polygons", "affinity-arcs", "dialect-points"] as const;
 
@@ -150,101 +155,51 @@ function geoAssetUrl(file: string): string {
 }
 
 function buildAtlasStyle(): StyleSpecification {
+  const th = EDITORIAL_THEME;
   return {
     version: 8,
-    name: "HakkaAtlas Editorial",
+    name: "HakkaAtlas Standard Editorial",
     sources: {
       graticule: { type: "geojson", data: geoAssetUrl("graticule.geojson") },
       land: { type: "geojson", data: geoAssetUrl("land.geojson") },
+      "china-provinces": { type: "geojson", data: geoAssetUrl("china_provinces.geojson") },
+      "china-outline": { type: "geojson", data: geoAssetUrl("china_outline.geojson") },
+      "china-ten-dash": { type: "geojson", data: geoAssetUrl("china_ten_dash.geojson") },
       rivers: { type: "geojson", data: geoAssetUrl("rivers.geojson") },
-      provinces: { type: "geojson", data: geoAssetUrl("provinces.geojson") },
-      borders: { type: "geojson", data: geoAssetUrl("borders.geojson") },
-      "carto-voyager": {
-        type: "raster",
-        tiles: [CARTO_VOYAGER_TILES],
-        tileSize: 256,
-        maxzoom: 19,
-        attribution: "© OpenStreetMap contributors © CARTO",
-      },
-      "esri-gray": {
-        type: "raster",
-        tiles: [ESRI_LIGHT_GRAY_TILES],
-        tileSize: 256,
-        maxzoom: 16,
-        attribution: "Esri, HERE, Garmin, © OpenStreetMap contributors",
-      },
-      "esri-gray-ref": {
-        type: "raster",
-        tiles: [ESRI_LIGHT_GRAY_REF_TILES],
-        tileSize: 256,
-        maxzoom: 16,
-      },
     },
     layers: [
       {
         id: "base-background",
         type: "background",
-        paint: { "background-color": "#DDE6EC" },
-      },
-      {
-        id: "base-raster-modern",
-        type: "raster",
-        source: "carto-voyager",
-        layout: { visibility: "none" },
-        paint: {
-          "raster-saturation": -0.26,
-          "raster-contrast": -0.02,
-          "raster-fade-duration": 140,
-        },
-      },
-      {
-        id: "base-raster-esri",
-        type: "raster",
-        source: "esri-gray",
-        layout: { visibility: "none" },
-        paint: {
-          "raster-contrast": 0.02,
-          "raster-fade-duration": 140,
-        },
-      },
-      {
-        id: "base-raster-esri-ref",
-        type: "raster",
-        source: "esri-gray-ref",
-        layout: { visibility: "none" },
-        paint: {
-          "raster-opacity": 0.72,
-          "raster-fade-duration": 140,
-        },
+        paint: { "background-color": th.background },
       },
       {
         id: "base-graticule",
         type: "line",
         source: "graticule",
         paint: {
-          "line-color": "#E8E3D9",
-          "line-width": 0.65,
-          "line-opacity": 0.9,
+          "line-color": th.graticule,
+          "line-width": 0.6,
+          "line-opacity": th.graticuleOpacity,
         },
       },
       {
-        id: "base-land-fill",
+        id: "base-world-land-fill",
         type: "fill",
         source: "land",
         paint: {
-          "fill-color": "#F4EFE6",
+          "fill-color": th.worldFill,
+          "fill-outline-color": th.worldFill,
           "fill-antialias": true,
         },
       },
       {
-        id: "base-land-outline",
-        type: "line",
-        source: "land",
-        layout: { "line-join": "round", "line-cap": "round" },
+        id: "base-china-fill",
+        type: "fill",
+        source: "china-provinces",
         paint: {
-          "line-color": "#B5AEA0",
-          "line-width": 0.7,
-          "line-opacity": 0.92,
+          "fill-color": th.chinaFill,
+          "fill-antialias": true,
         },
       },
       {
@@ -253,32 +208,57 @@ function buildAtlasStyle(): StyleSpecification {
         source: "rivers",
         layout: { "line-join": "round", "line-cap": "round" },
         paint: {
-          "line-color": "#B5CAD6",
-          "line-width": 0.75,
-          "line-opacity": 0.86,
+          "line-color": th.rivers,
+          "line-width": th.riversWidth,
+          "line-opacity": th.riversOpacity,
         },
       },
       {
-        id: "base-provinces",
+        id: "base-china-provinces",
         type: "line",
-        source: "provinces",
+        source: "china-provinces",
+        filter: ["==", ["get", "kind"], "province"],
         layout: { "line-join": "round", "line-cap": "round" },
         paint: {
-          "line-color": "#CFC7B8",
-          "line-width": 0.65,
+          "line-color": th.provinces,
+          "line-width": th.provincesWidth,
           "line-dasharray": [2.5, 2.5],
-          "line-opacity": 0.9,
+          "line-opacity": 0.92,
         },
       },
       {
-        id: "base-borders",
+        id: "base-china-sars",
         type: "line",
-        source: "borders",
+        source: "china-provinces",
+        filter: ["==", ["get", "kind"], "sar"],
         layout: { "line-join": "round", "line-cap": "round" },
         paint: {
-          "line-color": "#AFA696",
-          "line-width": 0.85,
-          "line-opacity": 0.88,
+          "line-color": th.sars,
+          "line-width": 0.7,
+          "line-dasharray": [1.5, 2.2],
+          "line-opacity": 0.85,
+        },
+      },
+      {
+        id: "base-china-outline",
+        type: "line",
+        source: "china-outline",
+        layout: { "line-join": "round", "line-cap": "round" },
+        paint: {
+          "line-color": th.chinaOutline,
+          "line-width": th.chinaOutlineWidth,
+          "line-opacity": 0.95,
+        },
+      },
+      {
+        id: "base-china-ten-dash",
+        type: "line",
+        source: "china-ten-dash",
+        layout: { "line-join": "round", "line-cap": "round" },
+        paint: {
+          "line-color": th.tenDash,
+          "line-width": ["interpolate", ["linear"], ["zoom"], 3, 1.45, 6, 1.85, 9, 2.2],
+          "line-opacity": 0.9,
         },
       },
     ],
@@ -559,39 +539,34 @@ function buildPolygonsCollection(polygons: MapPolygonDatum[]): FeatureCollection
   return { type: "FeatureCollection", features };
 }
 
-function applyBasemapVisibility(
+function applyBasemapTheme(
   map: MapLibreMap,
   basemap: BasemapStyle,
-  tileMode: ModernTileMode,
+  compact: boolean,
 ): void {
-  const modern = basemap === "modern";
-  for (const id of EDITORIAL_LAYER_IDS) {
-    if (map.getLayer(id)) {
-      map.setLayoutProperty(id, "visibility", modern ? "none" : "visible");
-    }
-  }
-  const setVisibility = (id: string, visible: boolean) => {
-    if (map.getLayer(id)) {
-      map.setLayoutProperty(id, "visibility", visible ? "visible" : "none");
-    }
-  };
-  setVisibility("base-raster-modern", modern && tileMode === "carto");
-  setVisibility("base-raster-esri", modern && tileMode === "esri");
-  setVisibility("base-raster-esri-ref", modern && tileMode === "esri");
-}
-
-/** Slightly richer paper/ocean contrast for the embedded compact mini-map. */
-function applyCompactEditorialTone(map: MapLibreMap): void {
-  if (!map.getLayer("base-land-fill")) return;
+  if (!map.getLayer("base-china-fill")) return;
+  const th =
+    basemap === "modern"
+      ? CLEAN_PLATE_THEME
+      : compact
+        ? COMPACT_EDITORIAL_THEME
+        : EDITORIAL_THEME;
   try {
-    map.setPaintProperty("base-background", "background-color", "#CFE0EB");
-    map.setPaintProperty("base-land-fill", "fill-color", "#F0E9DC");
-    map.setPaintProperty("base-land-outline", "line-color", "#9F9686");
-    map.setPaintProperty("base-land-outline", "line-width", 0.9);
-    map.setPaintProperty("base-rivers", "line-color", "#8DB3C8");
-    map.setPaintProperty("base-rivers", "line-width", 1.15);
-    map.setPaintProperty("base-provinces", "line-color", "#C4BAA8");
-    map.setPaintProperty("base-provinces", "line-width", 0.85);
+    map.setPaintProperty("base-background", "background-color", th.background);
+    map.setPaintProperty("base-graticule", "line-color", th.graticule);
+    map.setPaintProperty("base-graticule", "line-opacity", th.graticuleOpacity);
+    map.setPaintProperty("base-world-land-fill", "fill-color", th.worldFill);
+    map.setPaintProperty("base-world-land-fill", "fill-outline-color", th.worldFill);
+    map.setPaintProperty("base-china-fill", "fill-color", th.chinaFill);
+    map.setPaintProperty("base-rivers", "line-color", th.rivers);
+    map.setPaintProperty("base-rivers", "line-width", th.riversWidth);
+    map.setPaintProperty("base-rivers", "line-opacity", th.riversOpacity);
+    map.setPaintProperty("base-china-provinces", "line-color", th.provinces);
+    map.setPaintProperty("base-china-provinces", "line-width", th.provincesWidth);
+    map.setPaintProperty("base-china-sars", "line-color", th.sars);
+    map.setPaintProperty("base-china-outline", "line-color", th.chinaOutline);
+    map.setPaintProperty("base-china-outline", "line-width", th.chinaOutlineWidth);
+    map.setPaintProperty("base-china-ten-dash", "line-color", th.tenDash);
   } catch {
     /* paint properties unavailable before style load */
   }
@@ -645,7 +620,6 @@ export function AtlasMap({
   const [cursorHover, setCursorHover] = useState<CursorHover | null>(null);
   const [, setViewTick] = useState(0);
   const [activePreset, setActivePreset] = useState<RegionPresetKey | null>(null);
-  const [modernTileMode, setModernTileMode] = useState<ModernTileMode>("carto");
 
   const pinned = pinnedSlugs ?? EMPTY_PINNED;
 
@@ -656,14 +630,12 @@ export function AtlasMap({
   const flyToTargetRef = useRef(flyToTarget);
   const onSelectRef = useRef(onSelectDialect);
   const onHoverRef = useRef(onHoverDialect);
-  const modernTileModeRef = useRef<ModernTileMode>(modernTileMode);
   basemapRef.current = basemap;
   langRef.current = lang;
   compactRef.current = compact;
   flyToTargetRef.current = flyToTarget;
   onSelectRef.current = onSelectDialect;
   onHoverRef.current = onHoverDialect;
-  modernTileModeRef.current = modernTileMode;
 
   const hoveredSlugRef = useRef<string | null>(hoveredSlug ?? null);
   const cursorSlugRef = useRef<string | null>(null);
@@ -674,18 +646,6 @@ export function AtlasMap({
   useEffect(() => {
     hoveredSlugRef.current = hoveredSlug ?? null;
   }, [hoveredSlug]);
-
-  useEffect(() => {
-    let cancelled = false;
-    void resolveModernTileMode().then((mode) => {
-      if (cancelled) return;
-      modernTileModeRef.current = mode;
-      setModernTileMode(mode);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   /* ---------------------------------------------------------------- */
   /*  GeoJSON collections for dynamic overlays                        */
@@ -802,8 +762,7 @@ export function AtlasMap({
       for (const layer of OVERLAY_LAYERS) {
         map.addLayer(layer);
       }
-      applyBasemapVisibility(map, basemapRef.current, modernTileModeRef.current);
-      if (compactRef.current) applyCompactEditorialTone(map);
+      applyBasemapTheme(map, basemapRef.current, compactRef.current);
 
       map.on("mousemove", "dialect-points", handlePointMove);
       map.on("mouseleave", "dialect-points", handlePointLeave);
@@ -876,8 +835,8 @@ export function AtlasMap({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !loaded) return;
-    applyBasemapVisibility(map, basemap, modernTileMode);
-  }, [basemap, loaded, modernTileMode]);
+    applyBasemapTheme(map, basemap, compact);
+  }, [basemap, compact, loaded]);
 
   /* ---------------------------------------------------------------- */
   /*  Camera flyTo requests from App                                  */
@@ -1141,54 +1100,7 @@ export function AtlasMap({
 
   const renderAttribution = (modernClass: string, editorialClass = modernClass): JSX.Element => (
     <span className={isModern ? modernClass : editorialClass}>
-      {isModern ? (
-        modernTileMode === "esri" ? (
-          <>
-            ©{" "}
-            <a
-              href="https://www.esri.com/"
-              target="_blank"
-              rel="noreferrer"
-              className="underline decoration-paper-borderStrong underline-offset-2 hover:text-ink"
-            >
-              Esri
-            </a>{" "}
-            · HERE · Garmin ·{" "}
-            <a
-              href="https://www.openstreetmap.org/copyright"
-              target="_blank"
-              rel="noreferrer"
-              className="underline decoration-paper-borderStrong underline-offset-2 hover:text-ink"
-            >
-              OpenStreetMap
-            </a>{" "}
-            contributors
-          </>
-        ) : (
-          <>
-            ©{" "}
-            <a
-              href="https://www.openstreetmap.org/copyright"
-              target="_blank"
-              rel="noreferrer"
-              className="underline decoration-paper-borderStrong underline-offset-2 hover:text-ink"
-            >
-              OpenStreetMap
-            </a>{" "}
-            contributors ©{" "}
-            <a
-              href="https://carto.com/attributions"
-              target="_blank"
-              rel="noreferrer"
-              className="underline decoration-paper-borderStrong underline-offset-2 hover:text-ink"
-            >
-              CARTO
-            </a>
-          </>
-        )
-      ) : (
-        ui.tooltips.naturalEarthCredit
-      )}
+      {ui.tooltips.naturalEarthCredit}
     </span>
   );
 
@@ -1203,7 +1115,7 @@ export function AtlasMap({
         .filter(Boolean)
         .join(" ")}
       style={{
-        backgroundColor: isModern ? "#E9EDE8" : compact ? "#CFE0EB" : "#DDE6EC",
+        backgroundColor: isModern ? "#EDF3F7" : compact ? "#CFE0EB" : "#DDE6EC",
       }}
     >
       <div ref={containerRef} className="absolute inset-0" aria-label="HakkaAtlas map" />
@@ -1379,11 +1291,7 @@ export function AtlasMap({
       {compact && (
         <div className="pointer-events-none absolute bottom-1.5 left-2 z-20">
           <span className="rounded-full bg-paper-elevated/75 px-1.5 py-0.5 text-[9px] leading-tight text-ink-secondary backdrop-blur-sm">
-            {isModern
-              ? modernTileMode === "esri"
-                ? "© Esri · HERE · Garmin · OpenStreetMap contributors"
-                : ui.tooltips.mapDataCredit
-              : ui.tooltips.naturalEarthCredit}
+            {ui.tooltips.naturalEarthCredit}
           </span>
         </div>
       )}

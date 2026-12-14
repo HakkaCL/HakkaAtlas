@@ -374,7 +374,10 @@ export async function composeAtlasPng(options: AtlasPngOptions): Promise<Blob | 
   ctx.fillText(subtitle, tx, textTop + kickerSize + 8 * u + titleSize + 7 * u, maxTextW);
 
   // Credit stamp (bottom-right)
-  const credit = "HakkaCL · Natural Earth · HakkaAtlas";
+  const credit =
+    lang === "en"
+      ? "HakkaCL · DataV.GeoAtlas (Standard) · HakkaAtlas"
+      : "邊界參考：DataV.GeoAtlas（標準行政區劃）· HakkaCL";
   const creditSize = 11.5 * u;
   ctx.font = `500 ${creditSize}px ${SANS_STACK}`;
   const creditW = ctx.measureText(credit).width;

@@ -14,5 +14,6 @@ All source code in `HakkaAtlas` is released under the [MIT License](LICENSE). St
 
 ## Cartographic Data Sources
 
-- **Offline Editorial Paper Basemap (`public/geo/*.geojson`)**: Derived from [Natural Earth 1:50m Cultural & Physical Vectors](https://www.naturalearthdata.com/) (`ne_50m_land`, `ne_50m_admin_0_boundary_lines_land`, `ne_50m_admin_1_states_provinces_lines`, `ne_50m_rivers_lake_centerlines`) — **Public Domain**.
-- **Optional Modern Basemap**: CARTO Voyager / Esri Light Gray Canvas & OpenStreetMap contributors (loaded only when the user toggles the Modern basemap).
+- **Standard China Administrative Boundaries (`public/geo/china_provinces.geojson`, `china_outline.geojson`, `china_ten_dash.geojson`)**: Compiled from Aliyun **DataV.GeoAtlas (`areas_v3`)** standard China administrative boundaries (34 provincial-level units including Hong Kong & Macau SARs, Taiwan Province with Diaoyu & Chiwei Islands, Hainan with South China Sea islands, standard national boundary, and ten-dash line).
+- **Surrounding East/Southeast Asia Coastlines & Rivers (`public/geo/land.geojson`, `rivers.geojson`, `graticule.geojson`)**: Pure physical land coastlines (without international political borders) and rivers derived from [Natural Earth 1:50m Physical Vectors](https://www.naturalearthdata.com/) — **Public Domain**.
+- **100% Offline Vector Architecture**: Both basemap themes (`Paper Atlas` and `Clean Plate`) render purely from bundled local GeoJSON without third-party overseas map tiles.
