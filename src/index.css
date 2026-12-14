@@ -81,6 +81,13 @@
     outline: 2px solid rgba(184, 59, 40, 0.45);
     outline-offset: 2px;
   }
+
+  /* Touch-first interaction defaults: no 300ms tap delay, no grey tap flash. */
+  button,
+  [role="button"] {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -126,6 +133,33 @@
 
   .atlas-divider {
     @apply h-px w-full bg-paper-border/80;
+  }
+
+  /* Clean horizontal pill strips without any scrollbar chrome. */
+  .no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* iOS safe-area helper for fixed bottom navigation / sheets. */
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+}
+
+/* Inspector sheet: soft parchment on phones, untouched desktop glass. */
+.atlas-mobile-sheet {
+  background-color: rgba(251, 249, 244, 0.94);
+}
+
+@media (max-width: 767px) {
+  .atlas-mobile-sheet {
+    background-color: rgba(251, 249, 244, 0.98);
   }
 }
 
@@ -290,6 +324,17 @@
   }
 }
 
+@keyframes atlasSlideUpSheet {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @keyframes atlas-soft-pulse {
   0%,
   100% {
@@ -325,6 +370,21 @@
   animation: atlas-slide-left 0.24s cubic-bezier(0.22, 0.8, 0.32, 1) both;
 }
 
+.animate-atlas-slide-up-sheet {
+  animation: atlasSlideUpSheet 0.32s cubic-bezier(0.22, 0.8, 0.32, 1) both;
+}
+
+/* Inspector slides up as a phone sheet and in from the right on desktop. */
+.atlas-inspector-anim {
+  animation: atlas-slide-up 0.28s cubic-bezier(0.22, 0.8, 0.32, 1) both;
+}
+
+@media (min-width: 768px) {
+  .atlas-inspector-anim {
+    animation: atlas-slide-right 0.28s cubic-bezier(0.22, 0.8, 0.32, 1) both;
+  }
+}
+
 .animate-atlas-pulse {
   animation: atlas-soft-pulse 1.8s ease-in-out infinite;
 }
@@ -340,9 +400,33 @@
   .animate-atlas-slide-right,
   .animate-atlas-slide-up,
   .animate-atlas-slide-left,
+  .animate-atlas-slide-up-sheet,
+  .atlas-inspector-anim,
   .animate-atlas-pulse,
   .atlas-skeleton {
     animation: none !important;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/*  Cross-era lookup grid (Diachrony mobile / tablet)                   */
+/* ------------------------------------------------------------------ */
+
+.atlas-era-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+@media (min-width: 640px) {
+  .atlas-era-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .atlas-era-grid {
+    grid-template-columns: repeat(var(--era-cols, 5), minmax(0, 1fr));
   }
 }
 
@@ -354,4 +438,15 @@
 .font-serif {
   font-family: "Noto Serif TC", "HakkaAtlasExtB", "Source Han Serif TC", "Songti TC",
     Georgia, serif;
+}
+
+/*
+ * Tailwind emits arbitrary height utilities before the core `h-screen` rule,
+ * so make the dynamic-viewport height win explicitly while retaining
+ * `h-screen` as the fallback for browsers without dvh support.
+ */
+@supports (height: 100dvh) {
+  .h-\[100dvh\] {
+    height: 100dvh;
+  }
 }

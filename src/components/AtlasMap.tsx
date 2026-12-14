@@ -631,6 +631,8 @@ export function AtlasMap({
   leftOffsetPx = 0,
   rightOffsetPx = 0,
   hideCameraBar = false,
+  isMobile = false,
+  bottomOffsetPx = 0,
 }: AtlasMapProps): JSX.Element {
   const ui = t(lang);
 
@@ -1084,19 +1086,33 @@ export function AtlasMap({
     if (x !== null && y !== null) {
       const cw = containerRef.current?.clientWidth ?? window.innerWidth;
       const ch = containerRef.current?.clientHeight ?? window.innerHeight;
-      const margin = 12;
-      const safeLeft = compact ? margin : leftOffsetPx + margin;
-      const safeRight = compact ? cw - margin : cw - rightOffsetPx - margin;
-      const availW = Math.max(160, safeRight - safeLeft);
-      const tipW = Math.max(80, Math.min(252, availW));
-      const tipH = 168;
-      let left = x + 16;
-      if (left + tipW > safeRight) left = x - tipW - 14;
-      left = Math.max(safeLeft, Math.min(left, Math.max(safeLeft, safeRight - tipW)));
-      let top = y - 24;
-      if (top + tipH > ch - margin) top = ch - tipH - margin;
-      top = Math.max(margin, top);
-      tooltipStyle = { left, top, width: tipW };
+      if (isMobile) {
+        const edge = 8;
+        const anchorX = Math.max(edge, Math.min(cw - edge, x));
+        const tipW = Math.max(80, Math.min(252, Math.max(120, cw - edge * 2)));
+        const tipH = 168;
+        let left = anchorX + 16;
+        if (left + tipW > cw - edge) left = anchorX - tipW - 14;
+        left = Math.max(edge, Math.min(left, cw - edge - tipW));
+        let top = y - 24;
+        if (top + tipH > ch - edge) top = ch - tipH - edge;
+        top = Math.max(edge, top);
+        tooltipStyle = { left, top, width: tipW };
+      } else {
+        const margin = 12;
+        const safeLeft = compact ? margin : leftOffsetPx + margin;
+        const safeRight = compact ? cw - margin : cw - rightOffsetPx - margin;
+        const availW = Math.max(160, safeRight - safeLeft);
+        const tipW = Math.max(80, Math.min(252, availW));
+        const tipH = 168;
+        let left = x + 16;
+        if (left + tipW > safeRight) left = x - tipW - 14;
+        left = Math.max(safeLeft, Math.min(left, Math.max(safeLeft, safeRight - tipW)));
+        let top = y - 24;
+        if (top + tipH > ch - margin) top = ch - tipH - margin;
+        top = Math.max(margin, top);
+        tooltipStyle = { left, top, width: tipW };
+      }
     }
   }
 
@@ -1123,6 +1139,59 @@ export function AtlasMap({
   const isModern = basemap === "modern";
   const tooltipColor = activePoint?.color ?? "#6C7380";
 
+  const renderAttribution = (modernClass: string, editorialClass = modernClass): JSX.Element => (
+    <span className={isModern ? modernClass : editorialClass}>
+      {isModern ? (
+        modernTileMode === "esri" ? (
+          <>
+            ©{" "}
+            <a
+              href="https://www.esri.com/"
+              target="_blank"
+              rel="noreferrer"
+              className="underline decoration-paper-borderStrong underline-offset-2 hover:text-ink"
+            >
+              Esri
+            </a>{" "}
+            · HERE · Garmin ·{" "}
+            <a
+              href="https://www.openstreetmap.org/copyright"
+              target="_blank"
+              rel="noreferrer"
+              className="underline decoration-paper-borderStrong underline-offset-2 hover:text-ink"
+            >
+              OpenStreetMap
+            </a>{" "}
+            contributors
+          </>
+        ) : (
+          <>
+            ©{" "}
+            <a
+              href="https://www.openstreetmap.org/copyright"
+              target="_blank"
+              rel="noreferrer"
+              className="underline decoration-paper-borderStrong underline-offset-2 hover:text-ink"
+            >
+              OpenStreetMap
+            </a>{" "}
+            contributors ©{" "}
+            <a
+              href="https://carto.com/attributions"
+              target="_blank"
+              rel="noreferrer"
+              className="underline decoration-paper-borderStrong underline-offset-2 hover:text-ink"
+            >
+              CARTO
+            </a>
+          </>
+        )
+      ) : (
+        ui.tooltips.naturalEarthCredit
+      )}
+    </span>
+  );
+
   return (
     <div
       ref={rootRef}
@@ -1140,7 +1209,7 @@ export function AtlasMap({
       <div ref={containerRef} className="absolute inset-0" aria-label="HakkaAtlas map" />
 
       {/* Floating cursor-tracking parchment tooltip */}
-      {activePoint && tooltipStyle && (
+      {activePoint && tooltipStyle && !(isMobile && Boolean(selectedSlug)) && (
         <div
           role="tooltip"
           className="atlas-panel animate-atlas-fade pointer-events-none absolute z-30 rounded-xl px-3.5 py-3 text-left"
@@ -1201,8 +1270,62 @@ export function AtlasMap({
         </div>
       )}
 
-      {/* Bottom-left: regional camera flight pills + attribution (shifts smoothly beside open left rail) */}
-      {!compact && !hideCameraBar && (
+      {/* Mobile: top scrollable regional camera pills + compact attribution */}
+      {!compact && isMobile && (
+        <>
+          {!hideCameraBar && (
+            <div className="pointer-events-none absolute inset-x-2.5 top-2.5 z-20">
+              <div
+                className="no-scrollbar atlas-panel animate-atlas-fade pointer-events-auto flex items-center gap-0.5 overflow-x-auto whitespace-nowrap rounded-full px-1.5 py-1"
+                role="group"
+                aria-label={ui.tooltips.regionCamera}
+              >
+                <span className="shrink-0 pl-1 pr-0.5 text-ink-muted" aria-hidden="true">
+                  <Compass size={12} strokeWidth={1.8} />
+                </span>
+                {REGION_PRESETS.map((preset) => {
+                  const active = activePreset === preset.key;
+                  const label =
+                    lang === "en" ? REGION_SHORT_EN[preset.key] : preset.label_zh;
+                  return (
+                    <button
+                      key={preset.key}
+                      type="button"
+                      onClick={() => {
+                        setActivePreset(preset.key);
+                        flyTo(preset.lon, preset.lat, preset.zoom);
+                      }}
+                      title={lang === "en" ? preset.label_en : preset.label_zh}
+                      aria-pressed={active}
+                      className={[
+                        "h-7 shrink-0 rounded-full border px-2.5 text-[11px] font-medium transition-colors duration-150",
+                        active
+                          ? "border-seal/40 bg-seal-soft/75 text-seal"
+                          : "border-transparent text-ink-secondary hover:bg-paper-warm/75 hover:text-ink",
+                      ].join(" ")}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          <div
+            className={[
+              "pointer-events-none absolute left-3 z-20 max-w-[calc(100%-24px)]",
+              hideCameraBar ? "top-2.5" : "top-[48px]",
+            ].join(" ")}
+          >
+            {renderAttribution(
+              "pointer-events-auto inline-block max-w-full rounded-full bg-paper-elevated/70 px-2 py-0.5 text-[9px] leading-relaxed tracking-wide text-ink-secondary backdrop-blur-sm",
+            )}
+          </div>
+        </>
+      )}
+
+      {/* Desktop: bottom-left regional camera flight pills + attribution (shifts smoothly beside open left rail) */}
+      {!compact && !isMobile && !hideCameraBar && (
         <div
           className="pointer-events-none absolute bottom-3 z-20 flex flex-col items-start gap-1.5 transition-[left] duration-200"
           style={{
@@ -1245,57 +1368,9 @@ export function AtlasMap({
             })}
           </div>
           <div className="px-2">
-            {isModern ? (
-              <span className="rounded-full bg-paper-elevated/75 px-2 py-0.5 text-[9.5px] leading-relaxed text-ink-secondary backdrop-blur-sm">
-                {modernTileMode === "esri" ? (
-                  <>
-                    ©{" "}
-                    <a
-                      href="https://www.esri.com/"
-                      target="_blank"
-                      rel="noreferrer"
-                      className="underline decoration-paper-borderStrong underline-offset-2 hover:text-ink"
-                    >
-                      Esri
-                    </a>{" "}
-                    · HERE · Garmin ·{" "}
-                    <a
-                      href="https://www.openstreetmap.org/copyright"
-                      target="_blank"
-                      rel="noreferrer"
-                      className="underline decoration-paper-borderStrong underline-offset-2 hover:text-ink"
-                    >
-                      OpenStreetMap
-                    </a>{" "}
-                    contributors
-                  </>
-                ) : (
-                  <>
-                    ©{" "}
-                    <a
-                      href="https://www.openstreetmap.org/copyright"
-                      target="_blank"
-                      rel="noreferrer"
-                      className="underline decoration-paper-borderStrong underline-offset-2 hover:text-ink"
-                    >
-                      OpenStreetMap
-                    </a>{" "}
-                    contributors ©{" "}
-                    <a
-                      href="https://carto.com/attributions"
-                      target="_blank"
-                      rel="noreferrer"
-                      className="underline decoration-paper-borderStrong underline-offset-2 hover:text-ink"
-                    >
-                      CARTO
-                    </a>
-                  </>
-                )}
-              </span>
-            ) : (
-              <span className="rounded-full bg-paper-elevated/70 px-2 py-0.5 text-[9.5px] leading-relaxed tracking-wide text-ink-secondary backdrop-blur-sm">
-                {ui.tooltips.naturalEarthCredit}
-              </span>
+            {renderAttribution(
+              "rounded-full bg-paper-elevated/75 px-2 py-0.5 text-[9.5px] leading-relaxed text-ink-secondary backdrop-blur-sm",
+              "rounded-full bg-paper-elevated/70 px-2 py-0.5 text-[9.5px] leading-relaxed tracking-wide text-ink-secondary backdrop-blur-sm",
             )}
           </div>
         </div>
@@ -1316,10 +1391,20 @@ export function AtlasMap({
       {/* Bottom-right: custom warm-paper zoom controls (shifts smoothly left of open Inspector) */}
       <div
         className={[
-          "atlas-panel absolute z-20 flex flex-col divide-y divide-paper-border/70 overflow-hidden transition-[right] duration-200",
-          compact ? "bottom-2 right-2 rounded-lg" : "bottom-3 rounded-xl",
+          "atlas-panel absolute z-20 flex flex-col divide-y divide-paper-border/70 overflow-hidden",
+          compact
+            ? "bottom-2 right-2 rounded-lg"
+            : isMobile
+              ? "right-2.5 rounded-lg"
+              : "bottom-3 rounded-xl transition-[right] duration-200",
         ].join(" ")}
-        style={compact ? undefined : { right: rightOffsetPx + 12 }}
+        style={
+          compact
+            ? undefined
+            : isMobile
+              ? { bottom: (bottomOffsetPx || 68) + 10 }
+              : { right: rightOffsetPx + 12 }
+        }
       >
         <button
           type="button"
@@ -1331,10 +1416,10 @@ export function AtlasMap({
           aria-label={ui.tooltips.zoomIn}
           className={[
             "grid place-items-center text-ink-secondary transition-colors hover:bg-paper-warm/80 hover:text-ink",
-            compact ? "h-7 w-7" : "h-9 w-9",
+            compact ? "h-7 w-7" : isMobile ? "h-8 w-8" : "h-9 w-9",
           ].join(" ")}
         >
-          <Plus size={compact ? 14 : 16} strokeWidth={1.9} aria-hidden="true" />
+          <Plus size={compact ? 14 : isMobile ? 15 : 16} strokeWidth={1.9} aria-hidden="true" />
         </button>
         <button
           type="button"
@@ -1346,10 +1431,10 @@ export function AtlasMap({
           aria-label={ui.tooltips.zoomOut}
           className={[
             "grid place-items-center text-ink-secondary transition-colors hover:bg-paper-warm/80 hover:text-ink",
-            compact ? "h-7 w-7" : "h-9 w-9",
+            compact ? "h-7 w-7" : isMobile ? "h-8 w-8" : "h-9 w-9",
           ].join(" ")}
         >
-          <Minus size={compact ? 14 : 16} strokeWidth={1.9} aria-hidden="true" />
+          <Minus size={compact ? 14 : isMobile ? 15 : 16} strokeWidth={1.9} aria-hidden="true" />
         </button>
         <button
           type="button"
@@ -1361,10 +1446,10 @@ export function AtlasMap({
           aria-label={ui.tooltips.resetNorth}
           className={[
             "grid place-items-center text-ink-secondary transition-colors hover:bg-paper-warm/80 hover:text-seal",
-            compact ? "h-7 w-7" : "h-9 w-9",
+            compact ? "h-7 w-7" : isMobile ? "h-8 w-8" : "h-9 w-9",
           ].join(" ")}
         >
-          <Compass size={compact ? 14 : 16} strokeWidth={1.9} aria-hidden="true" />
+          <Compass size={compact ? 14 : isMobile ? 15 : 16} strokeWidth={1.9} aria-hidden="true" />
         </button>
       </div>
     </div>

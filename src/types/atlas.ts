@@ -431,6 +431,10 @@ export interface AtlasMapProps {
   leftOffsetPx?: number;
   rightOffsetPx?: number;
   hideCameraBar?: boolean;
+  /** Phone layout (< 768px): top scrollable camera pills, compact attribution & sheet-aware controls. */
+  isMobile?: boolean;
+  /** Vertical clearance (px) above the collapsed mobile peek bar for the zoom stack. */
+  bottomOffsetPx?: number;
 }
 
 export interface ToneContourChartProps {

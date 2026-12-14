@@ -18,6 +18,7 @@ Built on the open factual strata of [`Hakka-CLDF`](https://github.com/HakkaCL/Ha
 - **Dialect Specimen Inspector**: Slide-over card with a custom SVG **5-level Chao pitch contour staff**, Top-5 cladistic & phonetic relatives, 7-homeland island admixture bar, key MC innovations, and bibliographic citation.
 - **Multi-Dialect Comparator Drawer**: Pin 1–4 varieties for live multi-character IPA/Chao/H++ side-by-side comparison, pairwise cladistic & phonetic distances, and divergent iconic MC feature diffs.
 - **Offline Editorial Paper Cartography + Publication PNG Export**: Bundled Natural Earth 50m East/Southeast Asia GeoJSON (`public/geo/`) renders crisp copperplate coastlines, provincial borders, rivers, and graticules with zero external tile requirements, plus an optional modern basemap switcher and hi-res PNG cartouche export.
+- **Responsive Mobile & Tablet Experience**: Dedicated mobile shell (`< 768px`) with 5-tab bottom navigation, full-bleed landing map, Apple-Maps-style peekable control & inspector bottom sheets, horizontally scrollable regional camera strip, and iOS safe-area (`100dvh`) support.
 
 ## Quick Start
 

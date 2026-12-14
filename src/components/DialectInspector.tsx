@@ -415,8 +415,13 @@ export function DialectInspector({
   return (
     <aside
       aria-label={dialect.name_trad}
-      className="atlas-panel animate-atlas-slide-right fixed bottom-4 right-4 top-[64px] z-30 flex w-[388px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-2xl"
+      className="atlas-panel atlas-mobile-sheet atlas-inspector-anim absolute inset-x-0 bottom-0 z-30 flex max-h-[78%] w-full flex-col overflow-hidden rounded-t-2xl border-x-0 border-b-0 md:fixed md:inset-x-auto md:bottom-4 md:right-4 md:top-[64px] md:max-h-none md:w-[388px] md:max-w-[calc(100vw-24px)] md:rounded-2xl md:border"
     >
+      {/* Mobile drag handle */}
+      <div className="flex shrink-0 justify-center pb-1 pt-2 md:hidden" aria-hidden="true">
+        <span className="h-1 w-9 rounded-full bg-paper-borderStrong/65" />
+      </div>
+
       {/* Header */}
       <div className="shrink-0 border-b border-paper-border/80 px-4 pb-3 pt-3.5">
         <div className="flex items-start justify-between gap-2">
@@ -491,7 +496,7 @@ export function DialectInspector({
           <button
             type="button"
             onClick={() => onFocusPhylogeny?.(dialect.slug)}
-            className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#244C6E]/25 bg-[#E4EDF4]/75 px-2.5 text-[11.5px] font-medium text-[#244C6E] transition-colors hover:border-[#244C6E]/40 hover:bg-[#E4EDF4]"
+            className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#244C6E]/25 bg-[#E4EDF4]/75 px-2.5 text-[11.5px] font-medium text-[#244C6E] transition-colors hover:border-[#244C6E]/40 hover:bg-[#E4EDF4] md:h-8"
           >
             <Compass size={13} strokeWidth={1.9} aria-hidden="true" />
             {ui.inspector.focusPhylogeny}
@@ -503,7 +508,7 @@ export function DialectInspector({
             title={pinFull ? ui.inspector.compareFull : undefined}
             aria-pressed={isPinned}
             className={[
-              "inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border px-2.5 text-[11.5px] font-medium transition-colors",
+              "inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border px-2.5 text-[11.5px] font-medium transition-colors md:h-8",
               isPinned
                 ? "border-seal/40 bg-seal-soft/75 text-seal hover:bg-seal-soft"
                 : "border-paper-border bg-paper/70 text-ink-secondary hover:border-seal/35 hover:text-seal",
@@ -520,7 +525,9 @@ export function DialectInspector({
       <div className="shrink-0 border-b border-paper-border/80 px-4 py-2.5">
         <div className="rounded-xl border border-paper-border/80 bg-paper/70 px-3 pb-2.5 pt-2.5">
           <div className="atlas-eyebrow mb-1.5">{ui.inspector.toneTitle}</div>
-          <ToneContourChart tones={dialect.tones} lang={lang} />
+          <div className="overflow-x-auto">
+            <ToneContourChart tones={dialect.tones} lang={lang} />
+          </div>
         </div>
       </div>
 

@@ -11,7 +11,7 @@
  * interactive cross-era character lookup bar.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { JSX, MutableRefObject } from "react";
+import type { CSSProperties, JSX, MutableRefObject } from "react";
 import {
   ArrowRight,
   BookOpen,
@@ -21,6 +21,7 @@ import {
   History,
   Layers,
   MapPin,
+  MoveHorizontal,
   Search,
   TrendingUp,
 } from "lucide-react";
@@ -60,6 +61,11 @@ type AxisCode = "A1" | "A2" | "A3";
 type FamilyFilter = "all" | DiachronyFamilyBucket;
 
 const AXIS_ORDER: AxisCode[] = ["A2", "A1", "A3"];
+const AXIS_SHORT_LABELS: Record<AxisCode, { zh: string; en: string }> = {
+  A1: { zh: "梅縣", en: "Meixian" },
+  A2: { zh: "新安", en: "Xin'an" },
+  A3: { zh: "汀州", en: "Tingzhou" },
+};
 const FAMILY_FILTERS: FamilyFilter[] = ["all", "initial", "coda", "final", "tone"];
 const LOOKUP_EXAMPLES = ["飛", "魚", "客", "話", "侯", "日", "月"];
 
@@ -485,11 +491,11 @@ export function DiachronyView({
   const axisTitle = lang === "en" ? axisMeta.title_en : axisMeta.title_zh;
 
   return (
-    <div className="flex h-full min-h-0 w-full flex-col bg-paper text-ink lg:flex-row">
+    <div className="flex h-full min-h-0 w-full flex-col overflow-y-auto bg-paper text-ink lg:flex-row lg:overflow-hidden">
       {/* ============================================================ */}
       {/* LEFT COLUMN — axis selector, trajectory map, KPIs             */}
       {/* ============================================================ */}
-      <aside className="atlas-scroll block w-full shrink-0 space-y-3.5 overflow-y-auto border-b border-paper-border bg-paper-elevated/70 px-4 py-4 lg:h-full lg:w-[348px] lg:border-b-0 lg:border-r">
+      <aside className="atlas-scroll block w-full shrink-0 space-y-3.5 border-b border-paper-border bg-paper-elevated/70 px-4 pb-6 pt-4 lg:h-full lg:w-[348px] lg:overflow-y-auto lg:border-b-0 lg:border-r lg:pb-4">
         <div>
           <div className="atlas-eyebrow flex items-center gap-1.5 text-seal/90">
             <History size={12} strokeWidth={2} aria-hidden="true" />
@@ -507,72 +513,124 @@ export function DiachronyView({
           </p>
         </div>
 
-        {/* Axis selector cards */}
-        <section aria-label={pickLang(lang, "選擇歷時軸線", "Select diachronic axis")} className="space-y-2">
-          {AXIS_ORDER.map((code) => {
-            const meta = diachrony.axes.find((a) => a.axis === code);
-            if (!meta) return null;
-            const active = code === activeAxis;
-            const title = lang === "en" ? meta.title_en : meta.title_zh;
-            const anchorLabels = meta.points
-              .slice()
-              .sort((a, b) => a.year - b.year)
-              .map((p) => (lang === "en" ? p.label_en : p.label_zh));
-            return (
-              <button
-                key={code}
-                type="button"
-                onClick={() => handleAxisSelect(code)}
-                aria-pressed={active}
-                title={`${title} · ${meta.span_years}`}
-                className={[
-                  "group w-full rounded-xl border p-3 text-left transition-all duration-150",
-                  active
-                    ? "border-seal/45 bg-seal-soft/35 shadow-atlasSm"
-                    : "border-paper-border bg-paper-elevated/85 hover:border-paper-borderStrong hover:bg-paper-elevated",
-                ].join(" ")}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-2">
+        {/* Axis selector: compact phone tabs + rich editorial cards on desktop */}
+        <section aria-label={pickLang(lang, "選擇歷時軸線", "Select diachronic axis")}>
+          <div
+            role="tablist"
+            aria-label={pickLang(lang, "歷時軸線", "Diachronic axes")}
+            className="grid grid-cols-3 gap-1 rounded-xl border border-paper-border bg-paper-warm/60 p-1 lg:hidden"
+          >
+            {AXIS_ORDER.map((code) => {
+              const meta = diachrony.axes.find((a) => a.axis === code);
+              if (!meta) return null;
+              const active = code === activeAxis;
+              return (
+                <button
+                  key={code}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => handleAxisSelect(code)}
+                  title={`${lang === "en" ? meta.title_en : meta.title_zh} · ${meta.span_years}`}
+                  className={[
+                    "flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1.5 leading-tight transition-all duration-150",
+                    active
+                      ? "bg-paper-elevated text-ink shadow-atlasSm"
+                      : "text-ink-muted hover:text-ink-secondary",
+                  ].join(" ")}
+                >
+                  <span className="flex max-w-full items-center gap-1">
                     <span
                       className={[
-                        "inline-flex h-5 shrink-0 items-center rounded-md px-1.5 font-mono text-[9.5px] font-semibold tracking-wide",
-                        active
-                          ? "bg-seal text-paper-elevated"
-                          : "bg-paper-warm text-ink-secondary",
+                        "inline-flex h-4 shrink-0 items-center rounded px-1 font-mono text-[8.5px] font-semibold",
+                        active ? "bg-seal text-paper-elevated" : "bg-paper-warm text-ink-secondary",
                       ].join(" ")}
                     >
                       {code}
                     </span>
-                    <span className="truncate font-serif text-[13.5px] font-semibold text-ink">
-                      {title}
+                    <span
+                      className={[
+                        "truncate text-[11px] font-semibold",
+                        active ? "text-seal" : "text-ink-secondary",
+                      ].join(" ")}
+                    >
+                      {lang === "en" ? AXIS_SHORT_LABELS[code].en : AXIS_SHORT_LABELS[code].zh}
                     </span>
-                  </div>
-                  <span
-                    className={[
-                      "shrink-0 rounded-full px-1.5 py-0.5 font-ipa text-[9.5px] tabular-nums",
-                      active
-                        ? "bg-paper-elevated/90 text-seal"
-                        : "bg-paper-warm/80 text-ink-secondary",
-                    ].join(" ")}
-                  >
+                  </span>
+                  <span className="font-ipa text-[8.5px] tabular-nums opacity-75">
                     {meta.span_years}
                   </span>
-                </div>
-                <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[9.5px] text-ink-muted">
-                  {anchorLabels.map((label, i) => (
-                    <span key={`${code}-anchor-${i}`} className="inline-flex items-center gap-1">
-                      {i > 0 && <ChevronRight size={8} className="text-ink-muted/60" aria-hidden="true" />}
-                      {label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="hidden space-y-2 lg:block">
+            {AXIS_ORDER.map((code) => {
+              const meta = diachrony.axes.find((a) => a.axis === code);
+              if (!meta) return null;
+              const active = code === activeAxis;
+              const title = lang === "en" ? meta.title_en : meta.title_zh;
+              const anchorLabels = meta.points
+                .slice()
+                .sort((a, b) => a.year - b.year)
+                .map((p) => (lang === "en" ? p.label_en : p.label_zh));
+              return (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => handleAxisSelect(code)}
+                  aria-pressed={active}
+                  title={`${title} · ${meta.span_years}`}
+                  className={[
+                    "group w-full rounded-xl border p-3 text-left transition-all duration-150",
+                    active
+                      ? "border-seal/45 bg-seal-soft/35 shadow-atlasSm"
+                      : "border-paper-border bg-paper-elevated/85 hover:border-paper-borderStrong hover:bg-paper-elevated",
+                  ].join(" ")}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span
+                        className={[
+                          "inline-flex h-5 shrink-0 items-center rounded-md px-1.5 font-mono text-[9.5px] font-semibold tracking-wide",
+                          active
+                            ? "bg-seal text-paper-elevated"
+                            : "bg-paper-warm text-ink-secondary",
+                        ].join(" ")}
+                      >
+                        {code}
+                      </span>
+                      <span className="truncate font-serif text-[13.5px] font-semibold text-ink">
+                        {title}
+                      </span>
+                    </div>
+                    <span
+                      className={[
+                        "shrink-0 rounded-full px-1.5 py-0.5 font-ipa text-[9.5px] tabular-nums",
+                        active
+                          ? "bg-paper-elevated/90 text-seal"
+                          : "bg-paper-warm/80 text-ink-secondary",
+                      ].join(" ")}
+                    >
+                      {meta.span_years}
                     </span>
-                  ))}
-                </div>
-                <p className="mt-1.5 line-clamp-3 text-[10.5px] leading-relaxed text-ink-secondary">
-                  {takeaway(meta, lang)}
-                </p>
-              </button>
-            );
-          })}
+                  </div>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[9.5px] text-ink-muted">
+                    {anchorLabels.map((label, i) => (
+                      <span key={`${code}-anchor-${i}`} className="inline-flex items-center gap-1">
+                        {i > 0 && <ChevronRight size={8} className="text-ink-muted/60" aria-hidden="true" />}
+                        {label}
+                      </span>
+                    ))}
+                  </div>
+                  <p className="mt-1.5 line-clamp-3 text-[10.5px] leading-relaxed text-ink-secondary">
+                    {takeaway(meta, lang)}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
         </section>
 
         {/* Compact trajectory corridor map */}
@@ -586,7 +644,7 @@ export function DiachronyView({
               {activeAxis} · {axisMeta.span_years}
             </span>
           </div>
-          <div className="relative h-[214px] w-full overflow-hidden bg-[#DDE6EC]">
+          <div className="relative h-[180px] w-full overflow-hidden rounded-xl bg-[#DDE6EC] lg:h-[214px] lg:rounded-none">
             <AtlasMap
               points={miniMapPoints}
               arcs={miniMapArcs}
@@ -678,7 +736,7 @@ export function DiachronyView({
       {/* ============================================================ */}
       {/* RIGHT MAIN STAGE — header, chart, specimens, lookup           */}
       {/* ============================================================ */}
-      <main className="atlas-scroll min-h-0 flex-1 overflow-y-auto bg-paper px-5 py-5 sm:px-7 sm:py-6">
+      <main className="atlas-scroll bg-paper px-5 pb-6 pt-5 sm:px-7 sm:pt-6 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:py-6">
         <div className="mx-auto max-w-[1080px] space-y-5">
           {/* Editorial header */}
           <header>
@@ -884,6 +942,15 @@ export function DiachronyView({
               )}
             </div>
 
+            <div className="mb-2 flex items-center gap-1.5 text-[10px] text-ink-muted lg:hidden">
+              <MoveHorizontal size={11} className="text-seal/70" aria-hidden="true" />
+              {pickLang(
+                lang,
+                "左右滑動檢視完整變項圖表",
+                "Swipe horizontally to inspect full chart"
+              )}
+            </div>
+
             <DiachronySlopeChart
               rows={filteredRows}
               selectedVariable={selectedVariable}
@@ -959,7 +1026,7 @@ export function DiachronyView({
                 )}
               </div>
             ) : (
-              <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {axisExamples.map((ex, i) => {
                   const activeLookupChar = lookupResult?.entry
                     ? lookupResult.resolvedChar
@@ -1180,13 +1247,14 @@ export function DiachronyView({
                   </div>
 
                   {/* Side-by-side era columns */}
-                  <div className="overflow-x-auto pb-1">
+                  <div className="pb-1">
                     <div
-                      className="grid gap-2"
-                      style={{
-                        gridTemplateColumns: `repeat(${Math.max(lookupCells.length, 1)}, minmax(112px, 1fr))`,
-                        minWidth: `${Math.max(lookupCells.length, 1) * 118}px`,
-                      }}
+                      className="atlas-era-grid"
+                      style={
+                        {
+                          "--era-cols": Math.max(lookupCells.length, 1),
+                        } as CSSProperties
+                      }
                     >
                       {lookupCells.map((cell, idx) => {
                         const label =

@@ -44,6 +44,8 @@ import type { StackedSegment } from "../components/viz/StackedBar";
 import { MdsScatter } from "../components/viz/MdsScatter";
 import { DiachronySlopeChart } from "../components/viz/DiachronySlopeChart";
 import { SurprisalScatter } from "../components/viz/SurprisalScatter";
+import { MobileBottomNav } from "../components/MobileBottomNav";
+import { useIsMobile } from "../utils/useIsMobile";
 import type {
   AtlasManifest,
   CharEntry,
@@ -435,6 +437,206 @@ describe("StackedBar — proportion bar & selection callback", () => {
       });
       expect(onSelect).toHaveBeenCalledTimes(2);
       expect(onSelect).toHaveBeenLastCalledWith(null);
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+      host.remove();
+    }
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/*  Responsive helpers                                                 */
+/* ------------------------------------------------------------------ */
+
+function MobileProbe({ breakpoint }: { breakpoint?: number }) {
+  const isMobile = useIsMobile(breakpoint);
+  return createElement("span", { "data-mobile": String(isMobile) });
+}
+
+interface MatchMediaHarness {
+  queries: string[];
+  setMatches: (next: boolean) => void;
+  restore: () => void;
+}
+
+function installMatchMedia(initial: boolean): MatchMediaHarness {
+  const listeners = new Set<(event: MediaQueryListEvent) => void>();
+  const queries: string[] = [];
+  let matches = initial;
+  const original = Object.getOwnPropertyDescriptor(window, "matchMedia");
+
+  const fakeMatchMedia = (query: string): MediaQueryList => {
+    queries.push(query);
+    const mql = {
+      get matches() {
+        return matches;
+      },
+      media: query,
+      onchange: null,
+      addEventListener: (
+        type: string,
+        listener: (event: MediaQueryListEvent) => void
+      ): void => {
+        if (type === "change") listeners.add(listener);
+      },
+      removeEventListener: (
+        type: string,
+        listener: (event: MediaQueryListEvent) => void
+      ): void => {
+        if (type === "change") listeners.delete(listener);
+      },
+      addListener: (listener: (event: MediaQueryListEvent) => void): void => {
+        listeners.add(listener);
+      },
+      removeListener: (listener: (event: MediaQueryListEvent) => void): void => {
+        listeners.delete(listener);
+      },
+      dispatchEvent: (): boolean => true,
+    };
+    return mql as unknown as MediaQueryList;
+  };
+
+  Object.defineProperty(window, "matchMedia", {
+    configurable: true,
+    writable: true,
+    value: fakeMatchMedia,
+  });
+
+  return {
+    queries,
+    setMatches(next: boolean) {
+      matches = next;
+      const event = { matches: next } as MediaQueryListEvent;
+      for (const listener of Array.from(listeners)) listener(event);
+    },
+    restore() {
+      if (original) {
+        Object.defineProperty(window, "matchMedia", original);
+      } else {
+        delete (window as unknown as { matchMedia?: typeof window.matchMedia }).matchMedia;
+      }
+    },
+  };
+}
+
+describe("useIsMobile — safe matchMedia breakpoint hook", () => {
+  it("falls back to false when window.matchMedia is unavailable", () => {
+    const harness = installMatchMedia(false);
+    delete (window as unknown as { matchMedia?: typeof window.matchMedia }).matchMedia;
+    try {
+      const html = renderToStaticMarkup(createElement(MobileProbe));
+      expect(html).toContain('data-mobile="false"');
+    } finally {
+      harness.restore();
+    }
+  });
+
+  it("reads the default 768px breakpoint and custom breakpoints", () => {
+    const harness = installMatchMedia(true);
+    try {
+      const defaultHtml = renderToStaticMarkup(createElement(MobileProbe));
+      expect(defaultHtml).toContain('data-mobile="true"');
+      expect(harness.queries).toContain("(max-width: 767px)");
+
+      const tabletHtml = renderToStaticMarkup(
+        createElement(MobileProbe, { breakpoint: 1024 })
+      );
+      expect(tabletHtml).toContain('data-mobile="true"');
+      expect(harness.queries).toContain("(max-width: 1023px)");
+    } finally {
+      harness.restore();
+    }
+  });
+
+  it("responds to media-query change events", async () => {
+    const harness = installMatchMedia(true);
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const root: Root = createRoot(host);
+    const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    env.IS_REACT_ACT_ENVIRONMENT = true;
+
+    try {
+      await act(async () => {
+        root.render(createElement(MobileProbe));
+      });
+      expect(host.querySelector("span")?.getAttribute("data-mobile")).toBe("true");
+
+      await act(async () => {
+        harness.setMatches(false);
+      });
+      expect(host.querySelector("span")?.getAttribute("data-mobile")).toBe("false");
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+      host.remove();
+      harness.restore();
+    }
+  });
+});
+
+describe("MobileBottomNav — five-tab phone navigation", () => {
+  const noop = (): void => undefined;
+
+  it("renders five Chinese tabs, one active state and an active hairline", () => {
+    const html = renderToStaticMarkup(
+      createElement(MobileBottomNav, { mode: "char", onModeChange: noop, lang: "zh" })
+    );
+    expect((html.match(/<button/g) ?? []).length).toBe(5);
+    for (const label of ["字音", "同言線", "親緣島", "百年", "驚奇度"]) {
+      expect(html).toContain(`${label}</span>`);
+    }
+    expect((html.match(/aria-current="page"/g) ?? []).length).toBe(1);
+    expect((html.match(/aria-pressed="true"/g) ?? []).length).toBe(1);
+    expect((html.match(/aria-pressed="false"/g) ?? []).length).toBe(4);
+    expect(html).toContain("bg-seal");
+    expect(html).toContain("md:hidden");
+  });
+
+  it("renders the crisp English labels", () => {
+    const html = renderToStaticMarkup(
+      createElement(MobileBottomNav, { mode: "surprisal", onModeChange: noop, lang: "en" })
+    );
+    for (const label of ["Sounds", "Isogloss", "Phylo", "History", "Audit"]) {
+      expect(html).toContain(`${label}</span>`);
+    }
+    expect((html.match(/aria-pressed="true"/g) ?? []).length).toBe(1);
+  });
+
+  it("invokes onModeChange with the tapped five-mode tab", async () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const root: Root = createRoot(host);
+    const onModeChange = vi.fn();
+    const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    env.IS_REACT_ACT_ENVIRONMENT = true;
+
+    try {
+      await act(async () => {
+        root.render(
+          createElement(MobileBottomNav, {
+            mode: "char",
+            onModeChange,
+            lang: "zh",
+          })
+        );
+      });
+      const buttons = host.querySelectorAll("button");
+      expect(buttons).toHaveLength(5);
+
+      await act(async () => {
+        buttons[3].dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      });
+      expect(onModeChange).toHaveBeenCalledTimes(1);
+      expect(onModeChange).toHaveBeenLastCalledWith("diachrony");
+
+      await act(async () => {
+        buttons[4].dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      });
+      expect(onModeChange).toHaveBeenLastCalledWith("surprisal");
     } finally {
       await act(async () => {
         root.unmount();

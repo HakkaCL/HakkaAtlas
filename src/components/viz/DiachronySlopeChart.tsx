@@ -165,7 +165,7 @@ export function DiachronySlopeChart({
   const legendNew = lang === "en" ? `${t2} T2 · new rate` : `${t2} T2 新讀`;
 
   return (
-    <div className="w-full overflow-x-auto">
+    <div className="no-scrollbar w-full overflow-x-auto">
       <svg
         role="img"
         aria-label={

@@ -58,17 +58,17 @@ export function TopBar({
   const count = pinnedCount ?? pinnedSlugs?.length ?? 0;
 
   return (
-    <header className="relative z-30 flex h-[52px] shrink-0 items-center justify-between gap-2 border-b border-paper-border bg-paper-elevated/95 px-3 backdrop-blur-md sm:px-3.5">
+    <header className="relative z-30 flex h-[48px] shrink-0 items-center justify-between gap-2 border-b border-paper-border bg-paper-elevated/95 px-2.5 backdrop-blur-md sm:px-3.5 md:h-[52px] md:px-3">
       {/* Brand: vermilion seal + serif title */}
-      <div className="flex min-w-0 shrink-0 items-center gap-2.5">
+      <div className="flex min-w-0 shrink-0 items-center gap-2 md:gap-2.5">
         <div
           aria-hidden="true"
-          className="grid h-8 w-8 shrink-0 place-items-center rounded-[7px] bg-seal font-serif text-[17px] font-semibold leading-none text-paper-elevated shadow-atlasSm ring-1 ring-inset ring-white/15"
+          className="grid h-[26px] w-[26px] shrink-0 place-items-center rounded-[6px] bg-seal font-serif text-[14px] font-semibold leading-none text-paper-elevated shadow-atlasSm ring-1 ring-inset ring-white/15 md:h-8 md:w-8 md:rounded-[7px] md:text-[17px]"
         >
           客
         </div>
         <div className="flex min-w-0 flex-col justify-center leading-none">
-          <h1 className="font-serif text-[17px] font-semibold tracking-[0.015em] text-ink">
+          <h1 className="font-serif text-[15.5px] font-semibold tracking-[0.015em] text-ink md:text-[17px]">
             {ui.brand.name}
           </h1>
           <span
@@ -85,7 +85,7 @@ export function TopBar({
       {/* Center: 5-mode pill switcher */}
       <nav
         aria-label={ui.topbar.modesLabel}
-        className="flex shrink-0 items-center gap-0.5 rounded-full border border-paper-border bg-paper-warm/65 p-0.5"
+        className="hidden shrink-0 items-center gap-0.5 rounded-full border border-paper-border bg-paper-warm/65 p-0.5 md:flex"
       >
         {MODE_ORDER.map((m) => {
           const Icon = MODE_ICONS[m];
@@ -119,14 +119,14 @@ export function TopBar({
       </nav>
 
       {/* Right: comparator, language, basemap, export */}
-      <div className="flex shrink-0 items-center gap-1.5">
+      <div className="flex shrink-0 items-center gap-1 md:gap-1.5">
         <button
           type="button"
           onClick={onToggleComparator}
           aria-pressed={comparatorOpen}
           title={`${ui.topbar.comparator} (${ui.comparator.maxHint})`}
           className={[
-            "inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-[12px] font-medium transition-all duration-150",
+            "inline-flex h-8 items-center gap-1 rounded-full border px-2 text-[12px] font-medium transition-all duration-150 md:gap-1.5 md:px-2.5",
             comparatorOpen
               ? "border-seal/40 bg-seal-soft/70 text-seal shadow-atlasSm"
               : "border-paper-border bg-paper-elevated/70 text-ink-secondary hover:border-paper-borderStrong hover:text-ink",
@@ -144,11 +144,24 @@ export function TopBar({
           )}
         </button>
 
-        {/* Language pill */}
+        {/* Mobile: single-tap 繁 ⇄ EN toggle */}
+        <button
+          type="button"
+          onClick={() => onLangChange(lang === "zh" ? "en" : "zh")}
+          aria-label={`${ui.topbar.langToggleLabel}: ${
+            lang === "zh" ? ui.topbar.langEn : ui.topbar.langZh
+          }`}
+          title={lang === "zh" ? "Switch to English" : "切換至繁體中文"}
+          className="inline-flex h-8 min-w-[32px] shrink-0 items-center justify-center rounded-full border border-paper-border bg-paper-elevated/70 px-2 text-[11px] font-semibold tracking-wide text-ink-secondary transition-colors duration-150 hover:border-paper-borderStrong hover:text-ink md:hidden"
+        >
+          {lang === "zh" ? ui.topbar.langEn : ui.topbar.langZh}
+        </button>
+
+        {/* Desktop/tablet: two-segment language pill */}
         <div
           role="group"
           aria-label={ui.topbar.langToggleLabel}
-          className="flex items-center rounded-full border border-paper-border bg-paper-warm/65 p-0.5"
+          className="hidden items-center rounded-full border border-paper-border bg-paper-warm/65 p-0.5 md:flex"
         >
           {(["zh", "en"] as const).map((code) => {
             const active = lang === code;
@@ -173,7 +186,31 @@ export function TopBar({
           })}
         </div>
 
-        {/* Basemap pill */}
+        {/* Mobile: single-tap basemap toggle */}
+        <button
+          type="button"
+          onClick={() => onBasemapChange(basemap === "editorial" ? "modern" : "editorial")}
+          aria-label={`${ui.topbar.basemapLabel}: ${
+            basemap === "editorial" ? ui.topbar.basemapModern : ui.topbar.basemapEditorial
+          }`}
+          title={`${ui.topbar.basemapLabel}: ${
+            basemap === "editorial" ? ui.topbar.basemapModern : ui.topbar.basemapEditorial
+          }`}
+          className={[
+            "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition-colors duration-150 md:hidden",
+            basemap === "editorial"
+              ? "border-paper-border bg-paper-elevated/70 text-ink-secondary hover:border-paper-borderStrong hover:text-ink"
+              : "border-indigoAtlas/30 bg-indigoAtlas-soft/70 text-indigoAtlas",
+          ].join(" ")}
+        >
+          {basemap === "editorial" ? (
+            <MapIcon size={14} strokeWidth={1.9} aria-hidden="true" />
+          ) : (
+            <ScrollText size={14} strokeWidth={1.9} aria-hidden="true" />
+          )}
+        </button>
+
+        {/* Desktop/tablet: two-segment basemap pill */}
         <div
           role="group"
           aria-label={ui.topbar.basemapLabel}
@@ -217,7 +254,7 @@ export function TopBar({
           onClick={onExportPng}
           disabled={exporting}
           title={ui.topbar.exportHint}
-          className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-paper-border bg-paper-elevated/70 px-2.5 text-[12px] font-medium text-ink-secondary transition-all duration-150 hover:border-seal/40 hover:text-seal disabled:cursor-wait disabled:opacity-50"
+          className="inline-flex h-8 w-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-paper-border bg-paper-elevated/70 px-0 text-[12px] font-medium text-ink-secondary transition-all duration-150 hover:border-seal/40 hover:text-seal disabled:cursor-wait disabled:opacity-50 md:w-auto md:px-2.5"
         >
           <Camera size={14} strokeWidth={1.9} aria-hidden="true" />
           <span className="hidden xl:inline">{lang === "en" ? "PNG" : ui.topbar.exportPng}</span>

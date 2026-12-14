@@ -266,14 +266,14 @@ export function ComparatorDrawer({
   const hasPins = pinnedRecords.length > 0;
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-4 z-40 flex justify-center px-4">
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(56px+env(safe-area-inset-bottom,0px))] z-40 flex justify-center px-0 md:bottom-4 md:px-4">
       <section
         role="dialog"
         aria-label={ui.comparator.title}
-        className="atlas-panel animate-atlas-slide-up pointer-events-auto flex max-h-[46vh] w-full max-w-[1200px] flex-col overflow-hidden rounded-2xl bg-[#FBF9F4]/[0.98]"
+        className="atlas-panel animate-atlas-slide-up pointer-events-auto flex max-h-[72dvh] w-full max-w-[1200px] flex-col overflow-hidden rounded-t-2xl bg-paper-elevated md:max-h-[46vh] md:rounded-2xl"
       >
         {/* Drawer header */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-paper-border/80 px-4 py-2">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-paper-border/80 px-3 py-2 md:px-4">
           <div className="flex min-w-0 items-center gap-2.5">
             <span
               className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-seal-soft text-seal"
@@ -349,7 +349,7 @@ export function ComparatorDrawer({
         </div>
 
         {/* Drawer body */}
-        <div className="atlas-scroll flex-1 overflow-y-auto px-4 py-3">
+        <div className="atlas-scroll flex-1 overflow-y-auto px-3 py-3 md:px-4">
           {!hasPins ? (
             <div className="flex flex-col items-center gap-2.5 py-4 text-center">
               <div className="font-serif text-[14px] font-semibold text-ink">
@@ -653,11 +653,18 @@ export function ComparatorDrawer({
                   />
                 </div>
 
-                <div className="mt-1.5 text-[10px] text-ink-muted">
-                  {pickLang(
-                    lang,
-                    "主行：IPA ＋ 五度調值 ｜ 次行：H++ · IPA 原式",
-                    "Primary: IPA with Chao pitch | Secondary: H++ · plain IPA",
+                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 text-[10px] text-ink-muted">
+                  <span>
+                    {pickLang(
+                      lang,
+                      "主行：IPA ＋ 五度調值 ｜ 次行：H++ · IPA 原式",
+                      "Primary: IPA with Chao pitch | Secondary: H++ · plain IPA",
+                    )}
+                  </span>
+                  {pinnedRecords.length >= 3 && (
+                    <span className="font-medium text-seal md:hidden">
+                      {pickLang(lang, "← 左右滑動查看全部方言 →", "← Swipe table for all dialects →")}
+                    </span>
                   )}
                 </div>
 
@@ -675,7 +682,7 @@ export function ComparatorDrawer({
                       <table className="w-full min-w-[420px] border-collapse text-left">
                         <thead>
                           <tr className="border-b border-paper-border/75 bg-paper-warm/45">
-                            <th className="sticky left-0 z-10 w-[92px] min-w-[92px] bg-paper-elevated/95 px-2.5 py-1.5 text-[10px] font-semibold text-ink-muted backdrop-blur-sm">
+                            <th className="sticky left-0 z-10 w-[70px] min-w-[70px] bg-paper-elevated/95 px-2 py-1.5 text-[10px] font-semibold text-ink-muted backdrop-blur-sm sm:w-[92px] sm:min-w-[92px] sm:px-2.5">
                               {pickLang(lang, "字例", "Character")}
                             </th>
                             {pinnedRecords.map((d) => (
@@ -708,7 +715,7 @@ export function ComparatorDrawer({
                             >
                               <th
                                 scope="row"
-                                className="sticky left-0 z-10 w-[92px] min-w-[92px] bg-paper-elevated/95 px-2.5 py-1.5 align-top backdrop-blur-sm"
+                                className="sticky left-0 z-10 w-[70px] min-w-[70px] bg-paper-elevated/95 px-2 py-1.5 align-top backdrop-blur-sm sm:w-[92px] sm:min-w-[92px] sm:px-2.5"
                               >
                                 <div className="flex items-baseline gap-1.5">
                                   <span className="font-serif text-[17px] font-semibold leading-none text-ink">

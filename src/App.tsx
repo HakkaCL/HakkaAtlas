@@ -8,7 +8,14 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { JSX } from "react";
-import { PanelLeftClose, PanelLeftOpen, RotateCcw } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronUp,
+  Compass,
+  PanelLeftClose,
+  PanelLeftOpen,
+  RotateCcw,
+} from "lucide-react";
 import type {
   AtlasManifest,
   AtlasMapHandle,
@@ -58,6 +65,7 @@ import {
   lookupCharData,
 } from "./data/loader";
 import { TopBar } from "./components/TopBar";
+import { MobileBottomNav } from "./components/MobileBottomNav";
 import { AtlasMap } from "./components/AtlasMap";
 import { DialectInspector } from "./components/DialectInspector";
 import { ComparatorDrawer } from "./components/ComparatorDrawer";
@@ -74,6 +82,7 @@ import { SurprisalPanel } from "./components/modes/SurprisalPanel";
 import type { SurprisalTab } from "./components/modes/SurprisalPanel";
 import { QUADRANT_META, resolveQuadrantKey } from "./components/viz/SurprisalScatter";
 import type { QuadrantKey } from "./components/viz/SurprisalScatter";
+import { useIsMobile } from "./utils/useIsMobile";
 
 /* ------------------------------------------------------------------ */
 /*  Static helpers                                                     */
@@ -194,7 +203,7 @@ function subgroupText(lang: Lang, d: DialectRecord): string {
 function ArchivalLoadingSkeleton({ lang }: { lang: Lang }): JSX.Element {
   const ui = t(lang);
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-paper">
+    <div className="flex h-screen h-[100dvh] w-screen flex-col overflow-hidden bg-paper">
       <header className="flex h-[52px] shrink-0 items-center justify-between gap-3 border-b border-paper-border bg-paper-elevated/95 px-3.5">
         <div className="flex items-center gap-2.5">
           <div className="grid h-8 w-8 shrink-0 place-items-center rounded-[7px] bg-seal font-serif text-[17px] font-semibold leading-none text-paper-elevated shadow-atlasSm">
@@ -249,7 +258,7 @@ function ArchivalLoadingSkeleton({ lang }: { lang: Lang }): JSX.Element {
 function LoadErrorView({ lang, message }: { lang: Lang; message: string }): JSX.Element {
   const ui = t(lang);
   return (
-    <div className="flex h-screen w-screen items-center justify-center bg-paper p-6">
+    <div className="flex h-screen h-[100dvh] w-screen items-center justify-center bg-paper p-6">
       <div className="atlas-panel w-full max-w-md rounded-2xl p-6 text-center">
         <div className="mx-auto grid h-10 w-10 place-items-center rounded-xl bg-seal-soft font-serif text-[20px] font-semibold text-seal">
           客
@@ -289,6 +298,8 @@ export function App(): JSX.Element {
   const [hoveredSlug, setHoveredSlug] = useState<string | null>(null);
   const [pinnedSlugs, setPinnedSlugs] = useState<string[]>([]);
   const [leftRailOpen, setLeftRailOpen] = useState(true);
+  const isMobile = useIsMobile();
+  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const [comparatorOpen, setComparatorOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [flyToTarget, setFlyToTarget] = useState<{
@@ -459,10 +470,14 @@ export function App(): JSX.Element {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, mode]);
 
-  // Escape closes the Inspector first, then the Comparator drawer.
+  // Escape closes the mobile sheet first, then the Inspector, then the Comparator drawer.
   useEffect(() => {
     const handleKey = (event: KeyboardEvent): void => {
       if (event.key !== "Escape") return;
+      if (mobileSheetOpen) {
+        setMobileSheetOpen(false);
+        return;
+      }
       if (selectedSlug) {
         setSelectedSlug(null);
         return;
@@ -471,7 +486,12 @@ export function App(): JSX.Element {
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [selectedSlug, comparatorOpen]);
+  }, [selectedSlug, comparatorOpen, mobileSheetOpen]);
+
+  // Never leave the mobile control sheet mounted after rotating to desktop.
+  useEffect(() => {
+    if (!isMobile && mobileSheetOpen) setMobileSheetOpen(false);
+  }, [isMobile, mobileSheetOpen]);
 
   // Lightweight URL hash state sync (#mode=char&char=魚&s...).
   useEffect(() => {
@@ -1124,12 +1144,17 @@ export function App(): JSX.Element {
   }, [data, mode, surpTab, activeSubstratumRank, activeQuadrant, lang]);
 
   /* --------------------------- Handlers ------------------------------- */
-  const handleSelectChar = useCallback((char: string, defaultSlot?: CharSlot): void => {
-    setSelectedChar(char);
-    if (defaultSlot) setCharSlot(defaultSlot);
-    setActiveReflex(null);
-    setHoveredReflex(null);
-  }, []);
+  const handleSelectChar = useCallback(
+    (char: string, defaultSlot?: CharSlot): void => {
+      setSelectedChar(char);
+      if (defaultSlot) setCharSlot(defaultSlot);
+      setActiveReflex(null);
+      setHoveredReflex(null);
+      // Phone UX: tapping a featured character chip reveals the refreshed map.
+      if (isMobile && defaultSlot) setMobileSheetOpen(false);
+    },
+    [isMobile]
+  );
 
   const handleTogglePin = useCallback((slug: string): void => {
     setPinnedSlugs((prev) => {
@@ -1143,27 +1168,30 @@ export function App(): JSX.Element {
     (slug: string): void => {
       if (!dialectBySlug.has(slug)) return;
       setSelectedSlug(slug);
+      if (isMobile) setMobileSheetOpen(false);
       if (mode === "phylogeny" && phySubMode === "affinity") {
         const d = dialectBySlug.get(slug);
         if (d && !d.is_historical) setFocalSlug(slug);
       }
     },
-    [dialectBySlug, mode, phySubMode]
+    [dialectBySlug, mode, phySubMode, isMobile]
   );
 
   const handleSelectInspectorDialect = useCallback(
     (slug: string): void => {
       setSelectedSlug(slug);
+      if (isMobile) setMobileSheetOpen(false);
       const d = dialectBySlug.get(slug);
       if (d) flyTo(d.lon, d.lat, 6.8);
     },
-    [dialectBySlug, flyTo]
+    [dialectBySlug, flyTo, isMobile]
   );
 
   const handleModeChange = useCallback((nextMode: AtlasMode): void => {
     setMode(nextMode);
     setHoveredSlug(null);
     setComparatorOpen(false);
+    setMobileSheetOpen(false);
   }, []);
 
   const handleFocusPhylogeny = useCallback(
@@ -1172,6 +1200,7 @@ export function App(): JSX.Element {
       setPhySubMode("affinity");
       if (d && !d.is_historical) setFocalSlug(slug);
       setComparatorOpen(false);
+      setMobileSheetOpen(false);
       setMode("phylogeny");
     },
     [dialectBySlug]
@@ -1183,7 +1212,8 @@ export function App(): JSX.Element {
       if (next) setSelectedSlug(null);
       return next;
     });
-  }, []);
+    if (isMobile) setMobileSheetOpen(false);
+  }, [isMobile]);
 
   const handleExportPng = useCallback((): void => {
     const handle = mapRefHandle.current;
@@ -1233,6 +1263,22 @@ export function App(): JSX.Element {
     setPhyTopK(clampNumber(Math.round(k), 3, 15));
   }, []);
 
+  const handleMobileFlyTo = useCallback(
+    (lon: number, lat: number, zoom?: number): void => {
+      flyTo(lon, lat, zoom);
+      setMobileSheetOpen(false);
+    },
+    [flyTo]
+  );
+
+  const handleMobilePhySubModeChange = useCallback(
+    (nextSub: PhylogenySubMode): void => {
+      handlePhySubModeChange(nextSub);
+      setMobileSheetOpen(false);
+    },
+    [handlePhySubModeChange]
+  );
+
   /* --------------------------- Early returns -------------------------- */
   if (loadError) {
     return <LoadErrorView lang={lang} message={loadError} />;
@@ -1261,8 +1307,152 @@ export function App(): JSX.Element {
 
   const railWidthClass = mode === "surprisal" ? "w-[390px]" : "w-[348px]";
 
+  const mobileContentStyle = isMobile
+    ? { marginBottom: "calc(56px + env(safe-area-inset-bottom, 0px))" }
+    : undefined;
+
+  /* ---- Mobile peek-bar summaries ---------------------------------- */
+  const peekCharMeta = data.charIndex.chars[selectedChar] ?? null;
+  const peekAttestedCount = peekCharMeta ? peekCharMeta[1] : 0;
+  const activeFeature =
+    data.mcFeatures.find((f) => f.id === isoFeatureId) ?? data.mcFeatures[0] ?? null;
+  const isoActiveLabel =
+    activeFeature && isoActiveState
+      ? isoStateLabel(activeFeature, isoActiveState, lang)
+      : null;
+  const focalDialectRecord = dialectBySlug.get(focalSlug) ?? null;
+  const activeSubstratumRow =
+    activeSubstratumRank === null
+      ? null
+      : data.surprisal.substratum.find((row) => row.rank === activeSubstratumRank) ?? null;
+  const activeQuadrantText = activeQuadrant
+    ? ui.quadrants[activeQuadrant] ?? activeQuadrant
+    : null;
+  const phyPeekMetric =
+    phyMetric === "clad"
+      ? pickLang(lang, "分支距離", "Cladistic")
+      : pickLang(lang, "語音距離", "Phonetic");
+  const surpTabLabel =
+    surpTab === "q2"
+      ? pickLang(lang, "Q2 底層異讀", "Q2 Substratum")
+      : surpTab === "q1"
+        ? pickLang(lang, "Q1 上游勘誤", "Q1 QA Errors")
+        : pickLang(lang, "Top-500 散點", "Top-500 Scatter");
+  const surpPeekTitle =
+    surpTab === "q2"
+      ? activeSubstratumRow
+        ? `${surpTabLabel} · ${activeSubstratumRow.char}`
+        : `${surpTabLabel} (${data.surprisal.substratum.length})`
+      : surpTab === "q1"
+        ? `${surpTabLabel} (${data.surprisal.qa_rows.length})`
+        : `${surpTabLabel} (${data.surprisal.top500.length})`;
+  const surpPeekSub =
+    surpTab === "q2"
+      ? activeSubstratumRow
+        ? `${activeSubstratumRow.dialect_slugs.length} ${ui.common.points} · ${
+            activeSubstratumRow.shared_reflex || activeSubstratumRow.example_ipa
+          }`
+        : `${data.surprisal.substratum.length} ${pickLang(lang, "項候選", "candidates")}`
+      : surpTab === "q1"
+        ? `${data.surprisal.qa_rows.length} ${pickLang(lang, "項勘誤", "anomalies")}`
+        : activeQuadrantText ??
+          `${data.surprisal.top500.length} ${pickLang(lang, "筆審計讀音", "audited readings")}`;
+
+  /* ---- Shared mode panel (desktop rail + mobile sheet) ------------- */
+  const modePanel = (
+    <>
+      {mode === "char" && (
+        <CharMapPanel
+          lang={lang}
+          dialects={data.dialects}
+          charIndex={data.charIndex}
+          selectedChar={selectedChar}
+          onSelectChar={handleSelectChar}
+          entry={charEntryForPanel}
+          slot={charSlot}
+          onSlotChange={setCharSlot}
+          scheme={charScheme}
+          onSchemeChange={setCharScheme}
+          scope={charScope}
+          onScopeChange={setCharScope}
+          includeHistorical={charIncludeHistorical}
+          onIncludeHistoricalChange={setCharIncludeHistorical}
+          showCoreLabels={showCoreLabels}
+          onShowCoreLabelsChange={setShowCoreLabels}
+          activeReflex={activeReflex}
+          onActiveReflexChange={setActiveReflex}
+          hoveredReflex={hoveredReflex}
+          onHoverReflex={setHoveredReflex}
+        />
+      )}
+      {mode === "isogloss" && (
+        <IsoglossPanel
+          lang={lang}
+          mcFeatures={data.mcFeatures}
+          mcValues={data.mcValues}
+          dialects={data.dialects}
+          selectedFeatureId={isoFeatureId}
+          onSelectFeature={handleIsoFeatureSelect}
+          activeState={isoActiveState}
+          onActiveStateChange={setIsoActiveState}
+          hoveredState={isoHoveredState}
+          onHoverState={setIsoHoveredState}
+          showHull={isoShowHull}
+          onShowHullChange={setIsoShowHull}
+          showCoreLabels={showCoreLabels}
+          onShowCoreLabelsChange={setShowCoreLabels}
+        />
+      )}
+      {mode === "phylogeny" && (
+        <PhylogenyPanel
+          dialects={data.dialects}
+          distances={data.distances}
+          islands={data.islands}
+          lang={lang}
+          subMode={phySubMode}
+          onSubModeChange={isMobile ? handleMobilePhySubModeChange : handlePhySubModeChange}
+          focalSlug={focalSlug}
+          onFocalSlugChange={setFocalSlug}
+          metric={phyMetric}
+          onMetricChange={setPhyMetric}
+          topK={phyTopK}
+          onTopKChange={handlePhyTopKChange}
+          showMds={showMds}
+          onShowMdsChange={setShowMds}
+          strictOnly={islandStrictOnly}
+          onStrictOnlyChange={setIslandStrictOnly}
+          islandRegion={islandRegion}
+          onIslandRegionChange={setIslandRegion}
+          showMigrationArcs={showMigrationArcs}
+          onShowMigrationArcsChange={setShowMigrationArcs}
+          selectedSlug={selectedSlug}
+          hoveredSlug={hoveredSlug}
+          onSelectDialect={handleSelectInspectorDialect}
+          onHoverDialect={setHoveredSlug}
+          onFlyTo={isMobile ? handleMobileFlyTo : flyTo}
+        />
+      )}
+      {mode === "surprisal" && (
+        <SurprisalPanel
+          surprisal={data.surprisal}
+          dialects={data.dialects}
+          lang={lang}
+          tab={surpTab}
+          onTabChange={setSurpTab}
+          activeSubstratumRank={activeSubstratumRank}
+          onActiveSubstratumChange={setActiveSubstratumRank}
+          activeQuadrant={activeQuadrant}
+          onActiveQuadrantChange={setActiveQuadrant}
+          selectedSlug={selectedSlug}
+          onSelectDialect={handleSelectInspectorDialect}
+          onFlyTo={isMobile ? handleMobileFlyTo : flyTo}
+        />
+      )}
+    </>
+  );
+
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-paper text-ink">
+    <div className="flex h-screen h-[100dvh] w-screen flex-col overflow-hidden bg-paper text-ink">
       <TopBar
         mode={mode}
         onModeChange={handleModeChange}
@@ -1278,7 +1468,7 @@ export function App(): JSX.Element {
       />
 
       {mode === "diachrony" ? (
-        <div className="relative min-h-0 flex-1 overflow-hidden">
+        <div className="relative min-h-0 flex-1 overflow-hidden" style={mobileContentStyle}>
           <DiachronyView
             diachrony={data.diachrony}
             dialects={data.dialects}
@@ -1300,7 +1490,11 @@ export function App(): JSX.Element {
           />
         </div>
       ) : (
-        <main className="relative min-h-0 flex-1 overflow-hidden" aria-label={ui.modes[mode].label}>
+        <main
+          className="relative min-h-0 flex-1 overflow-hidden"
+          style={mobileContentStyle}
+          aria-label={ui.modes[mode].label}
+        >
           {/* Full-bleed cartographic canvas */}
           <div className="absolute inset-0">
             <AtlasMap
@@ -1317,14 +1511,18 @@ export function App(): JSX.Element {
               onSelectDialect={handleSelectDialect}
               onHoverDialect={setHoveredSlug}
               mapRefHandle={mapRefHandle}
-              leftOffsetPx={leftRailOpen ? (mode === "surprisal" ? 402 : 360) : 0}
-              rightOffsetPx={selectedDialect ? 400 : 0}
+              leftOffsetPx={
+                !isMobile && leftRailOpen ? (mode === "surprisal" ? 402 : 360) : 0
+              }
+              rightOffsetPx={!isMobile && selectedDialect ? 400 : 0}
               hideCameraBar={comparatorOpen}
+              isMobile={isMobile}
+              bottomOffsetPx={isMobile ? 78 : 0}
             />
           </div>
 
-          {/* Collapsible floating left rail */}
-          {leftRailOpen ? (
+          {/* Collapsible floating left rail (desktop / tablet) */}
+          {!isMobile && (leftRailOpen ? (
             <aside
               className={[
                 "atlas-panel animate-atlas-slide-left absolute bottom-3 left-3 top-3 z-20 flex max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-2xl",
@@ -1342,95 +1540,7 @@ export function App(): JSX.Element {
                 <PanelLeftClose size={14} strokeWidth={1.9} aria-hidden="true" />
               </button>
 
-              <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-                {mode === "char" && (
-                  <CharMapPanel
-                    lang={lang}
-                    dialects={data.dialects}
-                    charIndex={data.charIndex}
-                    selectedChar={selectedChar}
-                    onSelectChar={handleSelectChar}
-                    entry={charEntryForPanel}
-                    slot={charSlot}
-                    onSlotChange={setCharSlot}
-                    scheme={charScheme}
-                    onSchemeChange={setCharScheme}
-                    scope={charScope}
-                    onScopeChange={setCharScope}
-                    includeHistorical={charIncludeHistorical}
-                    onIncludeHistoricalChange={setCharIncludeHistorical}
-                    showCoreLabels={showCoreLabels}
-                    onShowCoreLabelsChange={setShowCoreLabels}
-                    activeReflex={activeReflex}
-                    onActiveReflexChange={setActiveReflex}
-                    hoveredReflex={hoveredReflex}
-                    onHoverReflex={setHoveredReflex}
-                  />
-                )}
-                {mode === "isogloss" && (
-                  <IsoglossPanel
-                    lang={lang}
-                    mcFeatures={data.mcFeatures}
-                    mcValues={data.mcValues}
-                    dialects={data.dialects}
-                    selectedFeatureId={isoFeatureId}
-                    onSelectFeature={handleIsoFeatureSelect}
-                    activeState={isoActiveState}
-                    onActiveStateChange={setIsoActiveState}
-                    hoveredState={isoHoveredState}
-                    onHoverState={setIsoHoveredState}
-                    showHull={isoShowHull}
-                    onShowHullChange={setIsoShowHull}
-                    showCoreLabels={showCoreLabels}
-                    onShowCoreLabelsChange={setShowCoreLabels}
-                  />
-                )}
-                {mode === "phylogeny" && (
-                  <PhylogenyPanel
-                    dialects={data.dialects}
-                    distances={data.distances}
-                    islands={data.islands}
-                    lang={lang}
-                    subMode={phySubMode}
-                    onSubModeChange={handlePhySubModeChange}
-                    focalSlug={focalSlug}
-                    onFocalSlugChange={setFocalSlug}
-                    metric={phyMetric}
-                    onMetricChange={setPhyMetric}
-                    topK={phyTopK}
-                    onTopKChange={handlePhyTopKChange}
-                    showMds={showMds}
-                    onShowMdsChange={setShowMds}
-                    strictOnly={islandStrictOnly}
-                    onStrictOnlyChange={setIslandStrictOnly}
-                    islandRegion={islandRegion}
-                    onIslandRegionChange={setIslandRegion}
-                    showMigrationArcs={showMigrationArcs}
-                    onShowMigrationArcsChange={setShowMigrationArcs}
-                    selectedSlug={selectedSlug}
-                    hoveredSlug={hoveredSlug}
-                    onSelectDialect={handleSelectInspectorDialect}
-                    onHoverDialect={setHoveredSlug}
-                    onFlyTo={flyTo}
-                  />
-                )}
-                {mode === "surprisal" && (
-                  <SurprisalPanel
-                    surprisal={data.surprisal}
-                    dialects={data.dialects}
-                    lang={lang}
-                    tab={surpTab}
-                    onTabChange={setSurpTab}
-                    activeSubstratumRank={activeSubstratumRank}
-                    onActiveSubstratumChange={setActiveSubstratumRank}
-                    activeQuadrant={activeQuadrant}
-                    onActiveQuadrantChange={setActiveQuadrant}
-                    selectedSlug={selectedSlug}
-                    onSelectDialect={handleSelectInspectorDialect}
-                    onFlyTo={flyTo}
-                  />
-                )}
-              </div>
+              <div className="flex min-h-0 flex-1 flex-col overflow-hidden">{modePanel}</div>
             </aside>
           ) : (
             <button
@@ -1442,6 +1552,157 @@ export function App(): JSX.Element {
               <PanelLeftOpen size={15} strokeWidth={1.9} aria-hidden="true" />
               <span className="font-serif text-[12.5px]">{ui.modes[mode].label}</span>
             </button>
+          ))}
+
+          {/* Mobile: Apple-Maps-style peek bar (hidden while inspector / comparator open) */}
+          {isMobile && !mobileSheetOpen && !selectedDialect && !comparatorOpen && (
+            <button
+              type="button"
+              onClick={() => setMobileSheetOpen(true)}
+              aria-expanded={false}
+              aria-label={pickLang(lang, "展開控制面板", "Open control panel")}
+              className="atlas-panel animate-atlas-fade absolute inset-x-2.5 bottom-2 z-20 block rounded-2xl px-3.5 py-2.5 text-left shadow-atlas transition-colors duration-150 hover:border-paper-borderStrong"
+            >
+              <span
+                aria-hidden="true"
+                className="mx-auto mb-1.5 block h-1 w-9 rounded-full bg-paper-borderStrong/65"
+              />
+              <span className="flex items-center gap-2.5">
+                {mode === "char" && (
+                  <>
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-paper-border bg-paper font-serif text-[24px] font-semibold leading-none text-ink">
+                      {selectedChar || "—"}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-serif text-[13.5px] font-semibold leading-tight text-ink">
+                        {ui.modes.char.label}
+                      </span>
+                      <span className="mt-0.5 block truncate font-ipa text-[10.5px] tabular-nums text-ink-secondary">
+                        {ui.slots[charSlot].label} · {ui.schemes[charScheme].label} ·{" "}
+                        {peekAttestedCount} {ui.common.points}
+                      </span>
+                    </span>
+                  </>
+                )}
+                {mode === "isogloss" && (
+                  <>
+                    <span className="grid h-10 min-w-[52px] shrink-0 place-items-center rounded-xl border border-paper-border bg-paper px-2 font-mono text-[10.5px] font-semibold text-indigoAtlas">
+                      {isoFeatureId}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-serif text-[13.5px] font-semibold leading-tight text-ink">
+                        {activeFeature ? activeFeature.name : ui.modes.isogloss.label}
+                      </span>
+                      <span className="mt-0.5 block truncate text-[10.5px] text-ink-secondary">
+                        {activeFeature ? ui.domains[activeFeature.domain] : ui.domains.all}
+                        {" · "}
+                        {isoActiveLabel ??
+                          pickLang(lang, "點選切換特徵與圖例", "Tap to switch feature & legend")}
+                      </span>
+                    </span>
+                  </>
+                )}
+                {mode === "phylogeny" && (
+                  <>
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-paper-border bg-paper text-seal">
+                      <Compass size={17} strokeWidth={1.9} aria-hidden="true" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-serif text-[13.5px] font-semibold leading-tight text-ink">
+                        {phySubMode === "islands"
+                          ? `${pickLang(lang, "方言島溯源", "Migration islands")} · ${
+                              data.islands.attributions.length
+                            } ${ui.common.points}`
+                          : lang === "en"
+                            ? `Focal: ${focalDialectRecord?.name_trad ?? focalSlug} · ${phyPeekMetric}`
+                            : `焦點：${focalDialectRecord?.name_trad ?? focalSlug} · ${phyPeekMetric}`}
+                      </span>
+                      <span className="mt-0.5 block truncate text-[10.5px] text-ink-secondary">
+                        {phySubMode === "islands"
+                          ? islandStrictOnly
+                            ? ui.phylogeny.strictOnly
+                            : ui.phylogeny.allDispersed
+                          : `${ui.phylogeny.kinTitle} · Top ${phyTopK}`}
+                      </span>
+                    </span>
+                  </>
+                )}
+                {mode === "surprisal" && (
+                  <>
+                    <span
+                      className={[
+                        "grid h-10 min-w-[46px] shrink-0 place-items-center rounded-xl border border-paper-border bg-paper px-2 font-mono text-[10.5px] font-semibold",
+                        surpTab === "q2"
+                          ? "text-malachite"
+                          : surpTab === "q1"
+                            ? "text-seal"
+                            : "text-indigoAtlas",
+                      ].join(" ")}
+                    >
+                      {surpTab === "q2" ? "Q2" : surpTab === "q1" ? "Q1" : "500"}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-serif text-[13.5px] font-semibold leading-tight text-ink">
+                        {surpPeekTitle}
+                      </span>
+                      <span className="mt-0.5 block truncate text-[10.5px] text-ink-secondary">
+                        {surpPeekSub}
+                      </span>
+                    </span>
+                  </>
+                )}
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-seal/35 bg-seal-soft/65 px-2.5 py-1 text-[11px] font-semibold text-seal">
+                  {pickLang(lang, "展開", "Controls")}
+                  <ChevronUp size={12} strokeWidth={2.1} aria-hidden="true" />
+                </span>
+              </span>
+            </button>
+          )}
+
+          {/* Mobile: slide-up control sheet over the map */}
+          {isMobile && mobileSheetOpen && (
+            <>
+              <button
+                type="button"
+                aria-label={pickLang(lang, "收起控制面板", "Close control panel")}
+                onClick={() => setMobileSheetOpen(false)}
+                className="absolute inset-0 z-20 cursor-default bg-ink/15 backdrop-blur-[1px]"
+              />
+              <section
+                role="dialog"
+                aria-modal="true"
+                aria-label={ui.modes[mode].label}
+                className="animate-atlas-slide-up-sheet absolute inset-x-0 bottom-0 z-30 flex h-[72%] max-h-[calc(100%-52px)] flex-col overflow-hidden rounded-t-2xl border-t border-paper-border bg-paper-elevated shadow-atlas"
+              >
+                <div className="shrink-0 border-b border-paper-border/80 px-4 pb-2.5 pt-2">
+                  <div
+                    aria-hidden="true"
+                    className="mx-auto mb-2 h-1 w-9 rounded-full bg-paper-borderStrong/65"
+                  />
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="truncate font-serif text-[15px] font-semibold leading-tight text-ink">
+                        {ui.modes[mode].label}
+                      </div>
+                      <div className="mt-0.5 truncate text-[10px] text-ink-muted">
+                        {ui.modes[mode].subtitle}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setMobileSheetOpen(false)}
+                      className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-seal/35 bg-seal-soft/65 px-3 text-[11.5px] font-semibold text-seal transition-colors hover:bg-seal-soft"
+                    >
+                      {pickLang(lang, "收起看地圖", "Back to map")}
+                      <ChevronDown size={12} strokeWidth={2.1} aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+                <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                  {modePanel}
+                </div>
+              </section>
+            </>
           )}
 
           {/* Right slide-over dialect Inspector */}
@@ -1477,6 +1738,9 @@ export function App(): JSX.Element {
           />
         </main>
       )}
+
+      {/* Phone bottom tab bar (hidden from md upwards) */}
+      <MobileBottomNav mode={mode} onModeChange={handleModeChange} lang={lang} />
     </div>
   );
 }
