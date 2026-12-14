@@ -48,6 +48,7 @@ import {
   assignCategoryColors,
   formatReadingByScheme,
   interpolateDistanceColor,
+  splitHppSlots,
   subgroupColor,
 } from "./utils/colors";
 import { REGION_PRESET_BY_KEY, computeConvexHull } from "./utils/geo";
@@ -621,12 +622,16 @@ export function App(): JSX.Element {
       const formatted = formatReadingByScheme(reading, charScheme, d.tones);
       const ipa = formatReadingByScheme(reading, "ipa", d.tones);
       const reflexDisplay = key === "" ? "∅" : key;
-      const valueExtra = [
-        ipa !== formatted ? `IPA ${ipa}` : null,
-        `H++ ${reading[0] || "—"}`,
-        reading[2] || reading[3] || reading[4]
+      const hppSlots = charScheme === "hpp" && reading[0] ? splitHppSlots(reading[0]) : null;
+      const slotSummary = hppSlots
+        ? `${hppSlots.onset}-${hppSlots.rhyme}-${hppSlots.coda} · T${hppSlots.tone}`
+        : reading[2] || reading[3] || reading[4]
           ? `${reading[2] || "∅"}-${reading[3] || "∅"}-${reading[4] || "∅"} · T${reading[5] || "—"}`
-          : null,
+          : null;
+      const valueExtra = [
+        ipa && ipa !== formatted ? `IPA ${ipa}` : null,
+        charScheme !== "hpp" ? `H++ ${reading[0] || "—"}` : null,
+        slotSummary,
       ]
         .filter(Boolean)
         .join(" · ");
@@ -640,7 +645,7 @@ export function App(): JSX.Element {
           (charScope === "all" ? 0.35 : 0),
         opacity: dimmed ? 0.14 : 1,
         tooltipBadge: `${d.is_historical ? pickLang(lang, "歷史 · ", "Historical · ") : ""}${slotLabel} ${reflexDisplay}`,
-        tooltipValue: formatted,
+        tooltipValue: formatted || "—",
         tooltipExtra: valueExtra,
         categoryKey: key,
         isHighlighted: emphasized && !dimmed,

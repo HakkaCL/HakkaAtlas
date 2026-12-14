@@ -332,3 +332,82 @@ export function formatReadingByScheme(
   }
   return `${stem}${toSuperscript(value)}`;
 }
+
+/* ------------------------------------------------------------------ */
+/*  H++ syllable slot splitter (mirrors PyHakka canonical H++ grammar) */
+/* ------------------------------------------------------------------ */
+
+const HPP_ONSETS_ORDERED = [
+  "zh", "ch", "sh", "rh", "ng", "nj", "ny", "bb", "dd", "gg", "gh",
+  "zz", "jj", "hh", "sl", "th",
+  "b", "p", "m", "f", "v", "d", "t", "n", "l", "r",
+  "g", "k", "h", "z", "c", "s", "j", "q", "x", "'",
+] as const;
+
+const HPP_SYLLABIC = new Set(["ng", "nj", "m", "n", "v", "l"]);
+const HPP_TONE_RE = /([0-9]+(?:[a-c]|\*[0-9]*)?)$/;
+const HPP_VOWEL_RE = /[aeiouy]/;
+const HPP_SINGLE_CODAS = new Set(["m", "n", "b", "d", "g", "h"]);
+
+export interface HppSlots {
+  onset: string;
+  rhyme: string;
+  coda: string;
+  tone: string;
+}
+
+/**
+ * Split a canonical ASCII H++ syllable (e.g. `"hag7"`, `"ng2"`, `"hiunnh7"`,
+ * `"njieen2"`) into `(onset, rhyme, coda, tone)` using `"∅"` for zero onset
+ * or open coda, matching the IPA slot convention.
+ */
+export function splitHppSlots(rawHpp: string): HppSlots {
+  const first = (rawHpp ?? "").trim().split(/\s+/)[0]?.split("~")[0] ?? "";
+  if (!first) return { onset: "∅", rhyme: "∅", coda: "∅", tone: "∅" };
+
+  const toneMatch = HPP_TONE_RE.exec(first);
+  const tone = toneMatch ? toneMatch[1] : "∅";
+  const base = toneMatch ? first.slice(0, toneMatch.index) : first;
+  if (!base) return { onset: "∅", rhyme: "∅", coda: "∅", tone };
+
+  if (HPP_SYLLABIC.has(base)) {
+    return { onset: "∅", rhyme: base, coda: "∅", tone };
+  }
+
+  let onset = "∅";
+  let rhyme = base;
+  for (const cand of HPP_ONSETS_ORDERED) {
+    if (base.startsWith(cand) && base.length > cand.length) {
+      const rem = base.slice(cand.length);
+      if (
+        HPP_VOWEL_RE.test(rem) ||
+        HPP_SYLLABIC.has(rem) ||
+        (rem.endsWith("h") && HPP_SYLLABIC.has(rem.slice(0, -1)))
+      ) {
+        onset = cand;
+        rhyme = rem;
+        break;
+      }
+    }
+  }
+
+  let coda = "∅";
+  if (rhyme.endsWith("nnh") && rhyme.length > 3) {
+    coda = "h";
+  } else if (rhyme.endsWith("nn") && rhyme.length > 2) {
+    coda = "∅";
+  } else if (
+    rhyme.endsWith("ng") &&
+    rhyme.length > 2 &&
+    HPP_VOWEL_RE.test(rhyme.slice(0, -2))
+  ) {
+    coda = "ng";
+  } else if (rhyme.length > 1 && HPP_SINGLE_CODAS.has(rhyme[rhyme.length - 1])) {
+    const pref = rhyme.slice(0, -1);
+    if (HPP_VOWEL_RE.test(pref) || HPP_SYLLABIC.has(pref)) {
+      coda = rhyme[rhyme.length - 1];
+    }
+  }
+
+  return { onset, rhyme, coda, tone };
+}

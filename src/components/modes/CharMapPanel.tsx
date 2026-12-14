@@ -17,6 +17,7 @@ import {
   OTHER_BUCKET_KEY,
   assignCategoryColors,
   formatReadingByScheme,
+  splitHppSlots,
   toSuperscript,
 } from "../../utils/colors";
 import { lookupCharData } from "../../data/loader";
@@ -64,6 +65,13 @@ export function reflexKeyFor(
   tones: Record<string, ToneSpec>,
 ): string {
   if (slot === "full") return formatReadingByScheme(reading, scheme, tones);
+  if (scheme === "hpp" && reading[0]) {
+    const hppSlots = splitHppSlots(reading[0]);
+    if (slot === "onset") return hppSlots.onset;
+    if (slot === "rhyme") return hppSlots.rhyme;
+    if (slot === "coda") return hppSlots.coda;
+    return hppSlots.tone;
+  }
   if (slot === "onset") return reading[2];
   if (slot === "rhyme") return reading[3];
   if (slot === "coda") return reading[4];

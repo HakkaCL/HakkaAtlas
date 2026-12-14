@@ -28,9 +28,11 @@ import {
   formatToneClass,
   interpolateDistanceColor,
   quadrantColor,
+  splitHppSlots,
   subgroupColor,
   toSuperscript,
 } from "../utils/colors";
+import { reflexKeyFor } from "../components/modes/CharMapPanel";
 import {
   REGION_PRESETS,
   REGION_PRESET_BY_KEY,
@@ -156,6 +158,18 @@ describe("colors.ts — mineral palette & utilities", () => {
     expect(formatToneClass("2", tones)).toBe("¹¹");
     expect(formatToneClass("7", tones)).toBe("7");
     expect(formatToneClass("∅", tones)).toBe("");
+
+    // Canonical H++ slot splitting & H++ scheme reflex keys
+    expect(splitHppSlots("ng2")).toEqual({ onset: "∅", rhyme: "ng", coda: "∅", tone: "2" });
+    expect(splitHppSlots("hag7")).toEqual({ onset: "h", rhyme: "ag", coda: "g", tone: "7" });
+    expect(splitHppSlots("njieen2")).toEqual({ onset: "nj", rhyme: "ieen", coda: "n", tone: "2" });
+    expect(splitHppSlots("hiunnh7")).toEqual({ onset: "h", rhyme: "iunnh", coda: "h", tone: "7" });
+    expect(splitHppSlots("linn5")).toEqual({ onset: "l", rhyme: "inn", coda: "∅", tone: "5" });
+    expect(splitHppSlots("'iu1")).toEqual({ onset: "'", rhyme: "iu", coda: "∅", tone: "1" });
+    expect(splitHppSlots("kuong3")).toEqual({ onset: "k", rhyme: "uong", coda: "ng", tone: "3" });
+    expect(reflexKeyFor(ru, "onset", "hpp", tones)).toBe("h");
+    expect(reflexKeyFor(ru, "coda", "hpp", tones)).toBe("g");
+    expect(reflexKeyFor(ru, "full", "hpp", tones)).toBe("hag7");
   });
 
   it("resolves subgroup and quadrant colors from dataset labels", () => {

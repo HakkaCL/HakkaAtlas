@@ -24,6 +24,13 @@ from typing import Any, Iterable
 
 ROOT = Path(__file__).resolve().parent.parent
 
+# Make sibling PyHakka package importable for deterministic IPA -> H++ derivation.
+_SIBLING_PYHAKKA_SRC = (ROOT.parent / "hakka" / "python" / "src").resolve()
+if _SIBLING_PYHAKKA_SRC.is_dir() and str(_SIBLING_PYHAKKA_SRC) not in sys.path:
+    sys.path.insert(0, str(_SIBLING_PYHAKKA_SRC))
+
+from pyhakka.phon import convert as _pyhakka_convert  # noqa: E402
+
 # ---------------------------------------------------------------------------
 # Contract constants
 # ---------------------------------------------------------------------------
@@ -556,10 +563,36 @@ def load_dialects(
     return records
 
 
+_INVISIBLE_SPACES_RE = re.compile(r"[\u2006\u2009\u200a\u00a0\u200b\u200c\u200d\ufeff]")
+
+
+def derive_hpp_from_ipa(raw_ipa: str) -> str:
+    """Derive canonical ASCII H++ from raw MCPDict IPA via PyHakka.
+
+    Returns ``""`` only when the source IPA token is genuinely malformed
+    (e.g. a vowel-less upstream typo such as ``ts1`` or ``ʔ8``).
+    """
+    cleaned = _INVISIBLE_SPACES_RE.sub("", (raw_ipa or "").strip())
+    if not cleaned:
+        return ""
+    if "~" in cleaned:
+        cleaned = cleaned.split("~", 1)[0].strip()
+    if re.search(r"\s", cleaned):
+        parts = [p for p in re.split(r"\s+", cleaned) if p]
+        cleaned = parts[0] if parts else ""
+    if not cleaned:
+        return ""
+    try:
+        out = _pyhakka_convert(cleaned, src="ipa", dst="hpp")
+        return out if out and out.isascii() else ""
+    except Exception:
+        return ""
+
+
 def build_char_shards(
     con: sqlite3.Connection,
     out_dir: Path,
-) -> tuple[dict[str, list[Any]], list[dict[str, str]], int, int]:
+) -> tuple[dict[str, list[Any]], list[dict[str, str]], int, int, int, int]:
     """Build 128 char shards and the char-index metadata map."""
     con.row_factory = None
     cur = con.cursor()
@@ -593,6 +626,7 @@ def build_char_shards(
     shards: dict[str, dict[str, Any]] = {f"{i:02x}": {} for i in range(128)}
     chars_meta: dict[str, list[Any]] = {}
     slot_cache: dict[str, tuple[str, str, str, str]] = {}
+    hpp_cache: dict[str, str] = {}
 
     def slots_for(ipa: str) -> tuple[str, str, str, str]:
         cached = slot_cache.get(ipa)
@@ -601,10 +635,19 @@ def build_char_shards(
             slot_cache[ipa] = cached
         return cached
 
+    def hpp_for(ipa: str) -> str:
+        cached = hpp_cache.get(ipa)
+        if cached is None:
+            cached = derive_hpp_from_ipa(ipa)
+            hpp_cache[ipa] = cached
+        return cached
+
     cur_char: str | None = None
     cur_readings: dict[str, list[list[str]]] = {}
     total_chars = 0
     total_readings = 0
+    total_hpp_filled = 0
+    total_hpp_derived = 0
 
     def finalize_char(ch: str, readings: dict[str, list[list[str]]]) -> None:
         nonlocal total_chars
@@ -628,6 +671,12 @@ def build_char_shards(
         hpp = "" if row[3] is None else str(row[3])
         ipa = "" if row[4] is None else str(row[4])
         mark = "" if row[5] is None else str(row[5])
+        if not hpp and ipa:
+            hpp = hpp_for(ipa)
+            if hpp:
+                total_hpp_derived += 1
+        if hpp:
+            total_hpp_filled += 1
         onset, rhyme, coda, tone = slots_for(ipa)
         compact = [hpp, ipa, onset, rhyme, coda, tone, mark]
         if ch != cur_char:
@@ -644,7 +693,14 @@ def build_char_shards(
     for shard_hex, data in shards.items():
         write_json(out_dir / "chars" / f"{shard_hex}.json", data)
 
-    return chars_meta, list(FEATURED_CHARS), total_chars, total_readings
+    return (
+        chars_meta,
+        list(FEATURED_CHARS),
+        total_chars,
+        total_readings,
+        total_hpp_filled,
+        total_hpp_derived,
+    )
 
 
 def build_mc_features(cldf_dir: Path) -> list[dict[str, Any]]:
@@ -1336,7 +1392,14 @@ def main(argv: Iterable[str] | None = None) -> int:
         mc_values = build_mc_values(con, feature_order, dialect_order)
 
         # Character shards
-        chars_meta, featured, total_chars, total_readings = build_char_shards(con, out_dir)
+        (
+            chars_meta,
+            featured,
+            total_chars,
+            total_readings,
+            total_hpp_filled,
+            total_hpp_derived,
+        ) = build_char_shards(con, out_dir)
         simp_rows = con.execute("SELECT simp, trad FROM simp_trad").fetchall()
         if len(simp_rows) != 3316:
             raise ValueError(f"Expected 3316 simp_trad pairs, got {len(simp_rows)}")
@@ -1426,7 +1489,11 @@ def main(argv: Iterable[str] | None = None) -> int:
     print("HakkaAtlas static data built successfully")
     print(f"  output: {out_dir.relative_to(ROOT) if out_dir.is_relative_to(ROOT) else out_dir}")
     print(f"  dialects: {len(dialects)} (modern {manifest['dialects_modern']}, historical {manifest['dialects_historical']})")
-    print(f"  characters: {total_chars} distinct, {total_readings} readings across 128 shards")
+    print(
+        f"  characters: {total_chars} distinct, {total_readings} readings across 128 shards "
+        f"(H++ coverage: {total_hpp_filled}/{total_readings} = "
+        f"{total_hpp_filled / total_readings * 100:.3f}%, PyHakka-derived: {total_hpp_derived})"
+    )
     print(f"  MC features: {len(mc_features)} x {len(dialect_order)} dialects = {len(mc_features) * len(dialect_order)} values")
     print(f"  islands: {len(islands['homelands'])} homelands, {len(islands['attributions'])} attributions, {len(islands['streams'])} streams")
     print(f"  diachrony: {len(diachrony['shifts'])} shifts, {len(diachrony['examples'])} examples, {len(diachrony['diffusion'])} diffusion rows")
