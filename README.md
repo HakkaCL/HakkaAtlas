@@ -1,5 +1,7 @@
 # HakkaAtlas · 客家方言數字地圖集
 
+**Live Atlas**: https://hakkacl.github.io/HakkaAtlas/
+
 **Digital Linguistic Atlas of Hakka Chinese** — an offline-first, zero-backend interactive cartographic web application for Hakka dialectology and computational historical linguistics.
 
 Built on the open factual strata of [`Hakka-CLDF`](https://github.com/HakkaCL/Hakka-CLDF) and [`PyHakka v0.3.0`](https://github.com/HakkaCL/hakka): **229 Hakka & She varieties**, **17,775 characters** (128 hash-sharded chunks), **105 Middle Chinese phonological features**, **82 migration-island ancestral attributions**, **166-year real-time diachronic trajectories (1860–2024)**, and **2-D surprisal QA & substratum audits**.
