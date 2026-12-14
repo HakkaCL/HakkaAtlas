@@ -1,11 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
-import type { JSX } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { JSX, TouchEvent } from "react";
 import {
   BookOpen,
   ChevronRight,
   Columns3,
   Compass,
   MapPin,
+  Maximize2,
+  Minimize2,
   Route,
   X,
 } from "lucide-react";
@@ -21,13 +23,14 @@ import type {
   MCValuesFile,
   StackedSegment,
 } from "../types/atlas";
-import { fmt, subgroupLabel, t } from "../i18n/strings";
+import { fmt, pickLang, subgroupLabel, t } from "../i18n/strings";
 import {
   interpolateDistanceColor,
   mixHex,
   subgroupColor,
   withAlpha,
 } from "../utils/colors";
+import { useIsMobile } from "../utils/useIsMobile";
 import { ToneContourChart } from "./viz/ToneContourChart";
 import { StackedBar } from "./viz/StackedBar";
 
@@ -201,9 +204,14 @@ export function DialectInspector({
   onClose,
 }: DialectInspectorProps): JSX.Element | null {
   const ui = t(lang);
+  const isMobile = useIsMobile();
   const [tab, setTab] = useState<InspectorTab>("overview");
   const [kinMetric, setKinMetric] = useState<DistanceMetric>("clad");
   const [showAllMc, setShowAllMc] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const tabAnchorRef = useRef<HTMLDivElement | null>(null);
+  const touchStartYRef = useRef<number | null>(null);
 
   const dialect = useMemo<DialectRecord | null>(() => {
     if (dialectProp) return dialectProp;
@@ -217,7 +225,41 @@ export function DialectInspector({
     setTab("overview");
     setKinMetric("clad");
     setShowAllMc(false);
+    scrollRef.current?.scrollTo({ top: 0 });
   }, [activeSlug]);
+
+  useEffect(() => {
+    if (!isMobile && expanded) setExpanded(false);
+  }, [isMobile, expanded]);
+
+  const handleTabChange = (nextTab: InspectorTab): void => {
+    setTab(nextTab);
+    const scroller = scrollRef.current;
+    const anchor = tabAnchorRef.current;
+    if (scroller && anchor && scroller.scrollTop > anchor.offsetTop) {
+      scroller.scrollTo({ top: anchor.offsetTop });
+    }
+  };
+
+  const handleDragTouchStart = (event: TouchEvent<HTMLElement>): void => {
+    touchStartYRef.current = event.touches[0]?.clientY ?? null;
+  };
+
+  const handleDragTouchEnd = (event: TouchEvent<HTMLElement>): void => {
+    const startY = touchStartYRef.current;
+    touchStartYRef.current = null;
+    if (startY === null) return;
+    const endY = event.changedTouches[0]?.clientY;
+    if (endY === undefined) return;
+    const deltaY = endY - startY;
+    if (deltaY < -28) {
+      setExpanded(true);
+    } else if (deltaY > 56 && !expanded) {
+      onClose();
+    } else if (deltaY > 28 && expanded) {
+      setExpanded(false);
+    }
+  };
 
   const attribution = useMemo<IslandAttribution | null>(() => {
     if (!activeSlug || !islands) return null;
@@ -415,19 +457,36 @@ export function DialectInspector({
   return (
     <aside
       aria-label={dialect.name_trad}
-      className="atlas-panel atlas-mobile-sheet atlas-inspector-anim absolute inset-x-0 bottom-0 z-30 flex max-h-[78%] w-full flex-col overflow-hidden rounded-t-2xl border-x-0 border-b-0 md:fixed md:inset-x-auto md:bottom-4 md:right-4 md:top-[64px] md:max-h-none md:w-[388px] md:max-w-[calc(100vw-24px)] md:rounded-2xl md:border"
+      className={[
+        "atlas-panel atlas-mobile-sheet atlas-inspector-anim absolute inset-x-0 bottom-0 z-30 flex w-full flex-col overflow-hidden border-x-0 border-b-0 transition-[height,border-radius] duration-200 ease-out md:fixed md:inset-x-auto md:bottom-4 md:right-4 md:top-[64px] md:h-auto md:max-h-none md:w-[388px] md:max-w-[calc(100vw-24px)] md:rounded-2xl md:border",
+        expanded ? "h-full rounded-t-none border-t-0" : "h-[84%] rounded-t-2xl",
+      ].join(" ")}
     >
-      {/* Mobile drag handle */}
-      <div className="flex shrink-0 justify-center pb-1 pt-2 md:hidden" aria-hidden="true">
-        <span className="h-1 w-9 rounded-full bg-paper-borderStrong/65" />
-      </div>
+      {/* Compact pinned identity bar (drag handle + title + subgroup + sheet controls) */}
+      <div
+        onTouchStart={handleDragTouchStart}
+        onTouchEnd={handleDragTouchEnd}
+        className="shrink-0 border-b border-paper-border/80 bg-paper-elevated"
+      >
+        {/* Mobile drag handle (tap or swipe up/down to toggle full sheet) */}
+        <button
+          type="button"
+          onClick={() => setExpanded((v) => !v)}
+          aria-expanded={expanded}
+          aria-label={
+            expanded
+              ? pickLang(lang, "恢復方言面板高度", "Restore panel height")
+              : pickLang(lang, "展開方言面板至全屏", "Expand panel to full height")
+          }
+          className="flex w-full justify-center pb-1 pt-2 md:hidden"
+        >
+          <span className="h-1 w-10 rounded-full bg-paper-borderStrong/70" />
+        </button>
 
-      {/* Header */}
-      <div className="shrink-0 border-b border-paper-border/80 px-4 pb-3 pt-3.5">
-        <div className="flex items-start justify-between gap-2">
+        <div className="flex items-start justify-between gap-2 px-3.5 pb-2.5 pt-0.5 md:px-4 md:pb-3 md:pt-3.5">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
-              <h2 className="font-serif text-xl font-semibold leading-tight text-ink">
+              <h2 className="font-serif text-[19px] font-semibold leading-tight text-ink md:text-xl">
                 {dialect.name_trad}
               </h2>
               <span
@@ -446,7 +505,8 @@ export function DialectInspector({
                 {subgroupLabel(lang, dialect.subgroup_short, dialect.subgroup_en)}
               </span>
             </div>
-            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-ink-muted">
+            {/* Keep slug · location in the pinned header on desktop */}
+            <div className="mt-1 hidden flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-ink-muted md:flex">
               <span className="font-mono text-[10.5px] tracking-tight">{dialect.slug}</span>
               <span className="text-paper-borderStrong" aria-hidden="true">
                 ·
@@ -457,110 +517,170 @@ export function DialectInspector({
               </span>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            title={ui.inspector.closeLabel}
-            aria-label={ui.inspector.closeLabel}
-            className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-paper-border bg-paper/70 text-ink-secondary transition-colors hover:border-paper-borderStrong hover:bg-paper-warm hover:text-ink"
-          >
-            <X size={14} strokeWidth={1.9} aria-hidden="true" />
-          </button>
-        </div>
 
-        {/* Badges + coordinates */}
-        <div className="mt-2 flex flex-wrap items-center gap-1">
-          {badges.map((badge) => (
-            <span
-              key={badge.key}
-              className="inline-flex items-center rounded-full border px-1.5 py-0.5 text-[10px] font-medium leading-tight"
-              style={{
-                backgroundColor: withAlpha(badge.color, 0.1),
-                borderColor: withAlpha(badge.color, 0.28),
-                color: mixHex(badge.color, "#1B2028", 0.2),
-              }}
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setExpanded((v) => !v)}
+              title={
+                expanded
+                  ? pickLang(lang, "恢復高度", "Restore height")
+                  : pickLang(lang, "展開全屏", "Expand full height")
+              }
+              aria-label={
+                expanded
+                  ? pickLang(lang, "恢復高度", "Restore height")
+                  : pickLang(lang, "展開全屏", "Expand full height")
+              }
+              className="grid h-7 w-7 place-items-center rounded-full border border-paper-border bg-paper/70 text-ink-secondary transition-colors hover:border-paper-borderStrong hover:bg-paper-warm hover:text-ink md:hidden"
             >
-              {badge.label}
-            </span>
-          ))}
-          <span
-            className="ml-auto inline-flex items-center gap-1 font-ipa text-[10.5px] text-ink-muted tabular-nums"
-            title={ui.inspector.coordinates}
-          >
-            {dialect.lat.toFixed(2)}°N · {dialect.lon.toFixed(2)}°E
-          </span>
-        </div>
-
-        {/* Action bar */}
-        <div className="mt-2.5 flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => onFocusPhylogeny?.(dialect.slug)}
-            className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#244C6E]/25 bg-[#E4EDF4]/75 px-2.5 text-[11.5px] font-medium text-[#244C6E] transition-colors hover:border-[#244C6E]/40 hover:bg-[#E4EDF4] md:h-8"
-          >
-            <Compass size={13} strokeWidth={1.9} aria-hidden="true" />
-            {ui.inspector.focusPhylogeny}
-          </button>
-          <button
-            type="button"
-            onClick={() => onTogglePin(dialect.slug)}
-            disabled={pinFull}
-            title={pinFull ? ui.inspector.compareFull : undefined}
-            aria-pressed={isPinned}
-            className={[
-              "inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border px-2.5 text-[11.5px] font-medium transition-colors md:h-8",
-              isPinned
-                ? "border-seal/40 bg-seal-soft/75 text-seal hover:bg-seal-soft"
-                : "border-paper-border bg-paper/70 text-ink-secondary hover:border-seal/35 hover:text-seal",
-              pinFull ? "cursor-not-allowed opacity-45" : "",
-            ].join(" ")}
-          >
-            <Columns3 size={13} strokeWidth={1.9} aria-hidden="true" />
-            {isPinned ? ui.inspector.removeCompare : ui.inspector.addCompare}
-          </button>
-        </div>
-      </div>
-
-      {/* Tone inventory card */}
-      <div className="shrink-0 border-b border-paper-border/80 px-4 py-2.5">
-        <div className="rounded-xl border border-paper-border/80 bg-paper/70 px-3 pb-2.5 pt-2.5">
-          <div className="atlas-eyebrow mb-1.5">{ui.inspector.toneTitle}</div>
-          <div className="overflow-x-auto">
-            <ToneContourChart tones={dialect.tones} lang={lang} />
+              {expanded ? (
+                <Minimize2 size={13} strokeWidth={1.9} aria-hidden="true" />
+              ) : (
+                <Maximize2 size={13} strokeWidth={1.9} aria-hidden="true" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              title={ui.inspector.closeLabel}
+              aria-label={ui.inspector.closeLabel}
+              className="grid h-7 w-7 place-items-center rounded-full border border-paper-border bg-paper/70 text-ink-secondary transition-colors hover:border-paper-borderStrong hover:bg-paper-warm hover:text-ink"
+            >
+              <X size={14} strokeWidth={1.9} aria-hidden="true" />
+            </button>
           </div>
         </div>
       </div>
 
-      {/* Internal tabs */}
+      {/* Unified scroll region: metadata + tone chart scroll smoothly away while tabs dock sticky at top */}
       <div
-        role="tablist"
-        aria-label={dialect.name_trad}
-        className="flex shrink-0 items-center gap-1 border-b border-paper-border/80 px-3"
+        ref={scrollRef}
+        className="atlas-scroll relative min-h-0 flex-1 overflow-y-auto"
       >
-        {tabs.map((item) => {
-          const active = tab === item.id;
-          return (
+        {/* Metadata, badges, coordinates & action buttons */}
+        <div className="border-b border-paper-border/70 px-3.5 py-2.5 md:px-4 md:py-3">
+          {/* Mobile compact location + inline coordinates (when no extra badges) */}
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] text-ink-muted md:hidden">
+            <span className="font-mono text-[10.5px] tracking-tight">{dialect.slug}</span>
+            <span className="text-paper-borderStrong" aria-hidden="true">
+              ·
+            </span>
+            <span className="inline-flex min-w-0 items-center gap-1">
+              <MapPin size={11} strokeWidth={1.9} className="shrink-0" aria-hidden="true" />
+              <span className="truncate">{dialect.location}</span>
+            </span>
+            {badges.length === 0 && (
+              <span
+                className="ml-auto inline-flex items-center font-ipa text-[10px] text-ink-muted tabular-nums"
+                title={ui.inspector.coordinates}
+              >
+                {dialect.lat.toFixed(2)}°N · {dialect.lon.toFixed(2)}°E
+              </span>
+            )}
+          </div>
+
+          {/* Badges + coordinates (always shown on desktop; on mobile only when badges exist) */}
+          <div
+            className={[
+              "flex-wrap items-center gap-1",
+              badges.length > 0 ? "mt-1.5 flex md:mt-0" : "hidden md:flex",
+            ].join(" ")}
+          >
+            {badges.map((badge) => (
+              <span
+                key={badge.key}
+                className="inline-flex items-center rounded-full border px-1.5 py-0.5 text-[10px] font-medium leading-tight"
+                style={{
+                  backgroundColor: withAlpha(badge.color, 0.1),
+                  borderColor: withAlpha(badge.color, 0.28),
+                  color: mixHex(badge.color, "#1B2028", 0.2),
+                }}
+              >
+                {badge.label}
+              </span>
+            ))}
+            <span
+              className="ml-auto inline-flex items-center gap-1 font-ipa text-[10.5px] text-ink-muted tabular-nums"
+              title={ui.inspector.coordinates}
+            >
+              {dialect.lat.toFixed(2)}°N · {dialect.lon.toFixed(2)}°E
+            </span>
+          </div>
+
+          {/* Action bar */}
+          <div className="mt-2 flex items-center gap-1.5 md:mt-2.5">
             <button
-              key={item.id}
               type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setTab(item.id)}
+              onClick={() => onFocusPhylogeny?.(dialect.slug)}
+              className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#244C6E]/25 bg-[#E4EDF4]/75 px-2.5 text-[11.5px] font-medium text-[#244C6E] transition-colors hover:border-[#244C6E]/40 hover:bg-[#E4EDF4]"
+            >
+              <Compass size={13} strokeWidth={1.9} aria-hidden="true" />
+              {ui.inspector.focusPhylogeny}
+            </button>
+            <button
+              type="button"
+              onClick={() => onTogglePin(dialect.slug)}
+              disabled={pinFull}
+              title={pinFull ? ui.inspector.compareFull : undefined}
+              aria-pressed={isPinned}
               className={[
-                "-mb-px border-b-2 px-2.5 py-2 text-[12px] font-medium transition-colors",
-                active
-                  ? "border-seal text-seal"
-                  : "border-transparent text-ink-muted hover:text-ink",
+                "inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border px-2.5 text-[11.5px] font-medium transition-colors",
+                isPinned
+                  ? "border-seal/40 bg-seal-soft/75 text-seal hover:bg-seal-soft"
+                  : "border-paper-border bg-paper/70 text-ink-secondary hover:border-seal/35 hover:text-seal",
+                pinFull ? "cursor-not-allowed opacity-45" : "",
               ].join(" ")}
             >
-              {item.label}
+              <Columns3 size={13} strokeWidth={1.9} aria-hidden="true" />
+              {isPinned ? ui.inspector.removeCompare : ui.inspector.addCompare}
             </button>
-          );
-        })}
-      </div>
+          </div>
+        </div>
 
-      {/* Scrollable tab body */}
-      <div className="atlas-scroll flex-1 overflow-y-auto px-4 py-3.5">
+        {/* Tone inventory card (scrolls out cleanly on deep reading; compact staff on phones) */}
+        <div className="border-b border-paper-border/70 px-3.5 py-2 md:px-4 md:py-2.5">
+          <div className="rounded-xl border border-paper-border/80 bg-paper/70 px-2.5 pb-2 pt-2 md:px-3 md:pb-2.5 md:pt-2.5">
+            <div className="atlas-eyebrow mb-1 md:mb-1.5">{ui.inspector.toneTitle}</div>
+            <div className="overflow-x-auto">
+              <ToneContourChart tones={dialect.tones} compact={isMobile} lang={lang} />
+            </div>
+          </div>
+        </div>
+
+        {/* Sentinel marking the sticky tab dock position */}
+        <div ref={tabAnchorRef} aria-hidden="true" />
+
+        {/* Sticky internal tabs */}
+        <div
+          role="tablist"
+          aria-label={dialect.name_trad}
+          className="sticky top-0 z-10 flex items-center gap-1 border-b border-paper-border/80 bg-paper-elevated px-3 md:px-3.5"
+        >
+          {tabs.map((item) => {
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => handleTabChange(item.id)}
+                className={[
+                  "-mb-px border-b-2 px-2.5 py-2 text-[12px] font-medium transition-colors",
+                  active
+                    ? "border-seal text-seal"
+                    : "border-transparent text-ink-muted hover:text-ink",
+                ].join(" ")}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Tab body */}
+        <div className="px-3.5 py-3 pb-6 md:px-4 md:py-3.5 md:pb-5">
         {tab === "overview" && (
           <div className="space-y-4">
             {/* 7-Homeland ancestral mixture */}
@@ -869,6 +989,7 @@ export function DialectInspector({
             </section>
           </div>
         )}
+        </div>
       </div>
     </aside>
   );
