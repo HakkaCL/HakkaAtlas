@@ -326,7 +326,7 @@ export function ToneContourChart({ tones, compact = false, lang = "zh" }: ToneCo
                 textAnchor="middle"
                 fontSize={valueSize}
                 fontWeight={500}
-                fontFamily='"Gentium Plus", "JetBrains Mono", ui-monospace, serif'
+                fontFamily='"HakkaAtlas IPA", "Charis SIL", "Gentium Plus", serif'
                 fill={tone.parsed.valid ? tone.color : "#7C8491"}
                 style={{ fontVariantNumeric: "tabular-nums" }}
               >
@@ -351,7 +351,7 @@ export function ToneContourChart({ tones, compact = false, lang = "zh" }: ToneCo
                     y={midY + 4}
                     textAnchor="middle"
                     fontSize={compact ? 11 : 13}
-                    fontFamily='"Gentium Plus", serif'
+                    fontFamily='"HakkaAtlas IPA", "Charis SIL", "Gentium Plus", serif'
                     fill="#7C8491"
                   >
                     ?
@@ -410,7 +410,7 @@ export function ToneContourChart({ tones, compact = false, lang = "zh" }: ToneCo
                       x={barX1 + 4.5}
                       y={glottalY}
                       fontSize={compact ? 7.5 : 8.5}
-                      fontFamily='"Gentium Plus", "Charis SIL", serif'
+                      fontFamily='"HakkaAtlas IPA", "Charis SIL", "Gentium Plus", serif'
                       fill={tone.color}
                       opacity={0.85}
                     >

@@ -15,6 +15,39 @@
   unicode-range: U+2028E;
 }
 
+/*
+ * Self-hosted phonetic & Sinological IPA typeface (HakkaAtlas IPA).
+ * Subset of SIL Global's Charis 7.000 (Copyright (c) 1997-2025 SIL Global,
+ * licensed under SIL OFL 1.1; see src/assets/fonts/OFL-Charis.txt), renamed
+ * per OFL Reserved Font Name terms. Keeping all IPA extensions, Sinological
+ * apical vowels (ɿ ʅ ʮ ʯ), palatal curls (ȵ ȶ), combining diacritics (U+0300-036F),
+ * Chao tone superscripts, and ∅ in a single unified WOFF2 preserves full
+ * OpenType GPOS mark/mkmk anchoring (e.g. ŋ̍, m̩, ã, t͡s) offline and in China.
+ */
+@font-face {
+  font-family: "HakkaAtlas IPA";
+  font-style: normal;
+  font-weight: 400 500;
+  font-display: swap;
+  src: url("./assets/fonts/HakkaAtlasIPA-Regular.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "HakkaAtlas IPA";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("./assets/fonts/HakkaAtlasIPA-SemiBold.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "HakkaAtlas IPA";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("./assets/fonts/HakkaAtlasIPA-Bold.woff2") format("woff2");
+}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -133,6 +166,12 @@
 
   .atlas-divider {
     @apply h-px w-full bg-paper-border/80;
+  }
+
+  /* Ensure full OpenType mark-to-base & mark-to-mark diacritic positioning on IPA. */
+  .font-ipa {
+    font-feature-settings: "kern" 1, "mark" 1, "mkmk" 1, "ccmp" 1;
+    font-kerning: normal;
   }
 
   /* Clean horizontal pill strips without any scrollbar chrome. */

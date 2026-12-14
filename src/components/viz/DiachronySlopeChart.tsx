@@ -552,7 +552,7 @@ export function DiachronySlopeChart({
                 textAnchor="end"
                 fontSize={11.2}
                 fontWeight={600}
-                fontFamily='"Gentium Plus", "Charis SIL", serif'
+                fontFamily='"HakkaAtlas IPA", "Charis SIL", "Gentium Plus", serif'
                 fill={deltaColor}
                 style={{ fontVariantNumeric: "tabular-nums" }}
               >

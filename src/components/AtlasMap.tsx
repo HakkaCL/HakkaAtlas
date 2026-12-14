@@ -1149,7 +1149,7 @@ export function AtlasMap({
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
               {activePoint.tooltipBadge && (
                 <span
-                  className="inline-flex items-center rounded-full px-2 py-0.5 text-[10.5px] font-medium leading-tight"
+                  className="inline-flex items-center rounded-full px-2 py-0.5 font-ipa text-[11px] font-medium leading-tight"
                   style={{
                     backgroundColor: withAlpha(tooltipColor, 0.13),
                     color: "#1B2028",
@@ -1160,7 +1160,7 @@ export function AtlasMap({
                 </span>
               )}
               {activePoint.tooltipValue && (
-                <span className="font-ipa text-[16px] font-bold leading-tight tracking-wide text-ink tabular-nums">
+                <span className="font-ipa text-[17px] font-semibold leading-tight tracking-normal text-ink tabular-nums">
                   {activePoint.tooltipValue}
                 </span>
               )}
@@ -1168,7 +1168,7 @@ export function AtlasMap({
           )}
 
           {activePoint.tooltipExtra && (
-            <div className="mt-2 border-t border-paper-border/75 pt-1.5 text-[11px] leading-snug text-ink-secondary">
+            <div className="mt-2 border-t border-paper-border/75 pt-1.5 font-ipa text-[11.5px] leading-snug text-ink-secondary">
               {activePoint.tooltipExtra}
             </div>
           )}

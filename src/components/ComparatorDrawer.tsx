@@ -741,10 +741,14 @@ export function ComparatorDrawer({
                                           {formatReadingByScheme(reading, "ipa_value", d.tones)}
                                         </div>
                                         <div className="mt-0.5 flex items-center gap-1.5 font-ipa text-[10.5px] text-ink-muted tabular-nums">
-                                          <span>{reading[0]}</span>
-                                          <span className="text-paper-borderStrong" aria-hidden="true">
-                                            ·
-                                          </span>
+                                          {reading[0] && (
+                                            <>
+                                              <span>{reading[0]}</span>
+                                              <span className="text-paper-borderStrong" aria-hidden="true">
+                                                ·
+                                              </span>
+                                            </>
+                                          )}
                                           <span>{reading[1]}</span>
                                         </div>
                                       </>
