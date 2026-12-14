@@ -1,0 +1,678 @@
+/**
+ * HakkaAtlas — Vitest suite (w3_modes_viz)
+ *
+ * Covers mineral color utilities (bucketing, distance ramp, Chao formatting),
+ * cartographic geometry (curved arcs, convex hull winding & closure),
+ * ToneContourChart SVG rendering (curves, checked tones, missing values),
+ * StackedBar rendering + selection callback, and structural sanity of the
+ * static data bundle against atlas_manifest.json and dialects.json.
+ */
+import { describe, expect, it, vi } from "vitest";
+import { act, createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
+// @ts-expect-error -- Node built-ins are available in the Vitest runtime; @types/node is not installed.
+import { readFileSync } from "node:fs";
+
+import {
+  CATEGORICAL_PALETTE,
+  DISTANCE_RAMP,
+  OTHER_BUCKET_COLOR,
+  OTHER_BUCKET_KEY,
+  QUADRANT_COLORS,
+  SUBGROUP_COLORS,
+  assignCategoryColors,
+  formatChaoValue,
+  formatReadingByScheme,
+  formatToneClass,
+  interpolateDistanceColor,
+  quadrantColor,
+  subgroupColor,
+  toSuperscript,
+} from "../utils/colors";
+import {
+  REGION_PRESETS,
+  REGION_PRESET_BY_KEY,
+  buildCurvedArc,
+  computeConvexHull,
+  haversineKm,
+} from "../utils/geo";
+import { ToneContourChart } from "../components/viz/ToneContourChart";
+import { StackedBar } from "../components/viz/StackedBar";
+import type { StackedSegment } from "../components/viz/StackedBar";
+import { MdsScatter } from "../components/viz/MdsScatter";
+import { DiachronySlopeChart } from "../components/viz/DiachronySlopeChart";
+import { SurprisalScatter } from "../components/viz/SurprisalScatter";
+import type {
+  AtlasManifest,
+  CharEntry,
+  CharIndexFile,
+  CompactReading,
+  DiachronyFile,
+  DialectRecord,
+  DistancesFile,
+  IslandsFile,
+  SurprisalFile,
+  ToneSpec,
+} from "../types/atlas";
+
+/* ------------------------------------------------------------------ */
+/*  colors.ts                                                          */
+/* ------------------------------------------------------------------ */
+
+describe("colors.ts — mineral palette & utilities", () => {
+  it("exposes the contract palettes verbatim", () => {
+    expect(CATEGORICAL_PALETTE).toHaveLength(10);
+    expect(CATEGORICAL_PALETTE[0]).toBe("#B83B28");
+    expect(CATEGORICAL_PALETTE[9]).toBe("#6C737E");
+    expect(DISTANCE_RAMP).toHaveLength(7);
+    expect(DISTANCE_RAMP[0]).toBe("#1F5A58");
+    expect(DISTANCE_RAMP[DISTANCE_RAMP.length - 1]).toBe("#7D2322");
+    expect(QUADRANT_COLORS.Q1_BUG).toBe("#B83B28");
+    expect(QUADRANT_COLORS.Q2_SUBSTRATUM).toBe("#2A7B68");
+    expect(QUADRANT_COLORS.Q3_CONVERGENT).toBe("#C48324");
+  });
+
+  it("interpolates the continuous distance ramp with clamped bounds", () => {
+    expect(interpolateDistanceColor(0)).toBe("#1F5A58");
+    expect(interpolateDistanceColor(1)).toBe("#7D2322");
+    expect(interpolateDistanceColor(-10)).toBe("#1F5A58");
+    expect(interpolateDistanceColor(99)).toBe("#7D2322");
+    // Midpoint of the 7-stop ramp lands exactly on stop 4 (#E6D39A).
+    expect(interpolateDistanceColor(0.5)).toBe("#E6D39A");
+    // Quarter point blends stops 2 (#4A8E7F) and 3 (#A8C49B) 50/50.
+    expect(interpolateDistanceColor(0.25)).toBe("#79A98D");
+    // Custom [minD, maxD] window.
+    expect(interpolateDistanceColor(5, 5, 10)).toBe("#1F5A58");
+    expect(interpolateDistanceColor(10, 5, 10)).toBe("#7D2322");
+    expect(interpolateDistanceColor(7.5, 5, 10)).toBe("#E6D39A");
+    // Degenerate spans and non-finite values fall back to the closest stop.
+    expect(interpolateDistanceColor(3, 4, 4)).toBe("#1F5A58");
+    expect(interpolateDistanceColor(Number.NaN)).toBe("#1F5A58");
+  });
+
+  it("buckets categorical counts into top 9 pigments + Other", () => {
+    const counts: Array<[string, number]> = [
+      ["a", 50],
+      ["b", 40],
+      ["c", 35],
+      ["d", 30],
+      ["e", 25],
+      ["f", 20],
+      ["g", 15],
+      ["h", 12],
+      ["i", 10],
+      ["j", 8],
+      ["k", 5],
+      ["l", 3],
+    ];
+    const { colorMap, legend } = assignCategoryColors(counts);
+    expect(legend).toHaveLength(10);
+    expect(legend[0]).toMatchObject({ key: "a", count: 50, color: CATEGORICAL_PALETTE[0] });
+    expect(legend[8]).toMatchObject({ key: "i", count: 10, color: CATEGORICAL_PALETTE[8] });
+    expect(legend[9].key).toBe(OTHER_BUCKET_KEY);
+    expect(legend[9].count).toBe(16); // j + k + l
+    expect(legend[9].color).toBe(OTHER_BUCKET_COLOR);
+    expect(colorMap.get("a")).toBe(CATEGORICAL_PALETTE[0]);
+    expect(colorMap.get("j")).toBe("#6C737E");
+    expect(colorMap.get("l")).toBe("#6C737E");
+    // Zero and non-finite counts are ignored.
+    const filtered = assignCategoryColors([
+      ["x", 0],
+      ["y", 2],
+      ["z", Number.NaN],
+    ]);
+    expect(filtered.legend).toHaveLength(1);
+    expect(filtered.legend[0]).toMatchObject({ key: "y", count: 2 });
+    // Empty input yields empty results.
+    expect(assignCategoryColors([])).toEqual({ colorMap: new Map(), legend: [] });
+  });
+
+  it("formats compact readings and Chao tone values", () => {
+    const tones: Record<string, ToneSpec> = {
+      "1": { name: "陰平", value: "44" },
+      "2": { name: "陽平", value: "11" },
+      "5": { name: "去聲", value: "213" },
+      "7": { name: "陰入", value: "" },
+    };
+    const reading: CompactReading = ["ng2", "ŋ̍2", "∅", "ŋ̍", "∅", "2", ""];
+    expect(formatReadingByScheme(reading, "ipa", tones)).toBe("ŋ̍2");
+    expect(formatReadingByScheme(reading, "hpp", tones)).toBe("ng2");
+    expect(formatReadingByScheme(reading, "ipa_value", tones)).toBe("ŋ̍¹¹");
+    // Falling/rising multi-digit Chao contour becomes superscripts.
+    const qu: CompactReading = ["sui5", "sui5", "s", "ui", "∅", "5", ""];
+    expect(formatReadingByScheme(qu, "ipa_value", tones)).toBe("sui²¹³");
+    // Missing tone value leaves the bare IPA untouched.
+    const ru: CompactReading = ["hag7", "hak7", "h", "ak", "k", "7", ""];
+    expect(formatReadingByScheme(ru, "ipa_value", tones)).toBe("hak7");
+
+    expect(toSuperscript("213")).toBe("²¹³");
+    expect(formatChaoValue("31")).toBe("³¹");
+    expect(formatChaoValue("?")).toBe("?");
+    expect(formatChaoValue("")).toBe("");
+    expect(formatToneClass("2", tones)).toBe("¹¹");
+    expect(formatToneClass("7", tones)).toBe("7");
+    expect(formatToneClass("∅", tones)).toBe("");
+  });
+
+  it("resolves subgroup and quadrant colors from dataset labels", () => {
+    expect(subgroupColor({ subgroup_short: "梅惠小片" })).toBe(SUBGROUP_COLORS["梅惠小片"]);
+    expect(subgroupColor({ subgroup_en: "Tingzhou" })).toBe(SUBGROUP_COLORS["汀州片"]);
+    expect(subgroupColor({ subgroup_short: "不存在" })).toBe("#6C737E");
+    expect(quadrantColor("Q1_BUG")).toBe("#B83B28");
+    expect(quadrantColor("Q2_SUBSTRATUM")).toBe("#2A7B68");
+    expect(quadrantColor("Q3_LOCAL_WENBAI_OR_CONTACT")).toBe("#C48324");
+    expect(quadrantColor("Q1_DATA_BUG_CANDIDATE")).toBe("#B83B28");
+    expect(quadrantColor(null)).toBe(QUADRANT_COLORS.NORMAL);
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/*  geo.ts                                                             */
+/* ------------------------------------------------------------------ */
+
+describe("geo.ts — curved arcs, convex hull & presets", () => {
+  it("builds curved arcs with exact inclusive endpoints", () => {
+    const from: [number, number] = [113.92, 22.55];
+    const to: [number, number] = [104.18, 30.71];
+    const arc = buildCurvedArc(from, to, 12);
+    expect(arc).toHaveLength(13);
+    expect(arc[0]).toEqual(from);
+    expect(arc[arc.length - 1]).toEqual(to);
+
+    // Midpoint bows away from the straight chord.
+    const chordMid: [number, number] = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
+    const arcMid = arc[6];
+    const bow = Math.hypot(arcMid[0] - chordMid[0], arcMid[1] - chordMid[1]);
+    expect(bow).toBeGreaterThan(0.1);
+
+    // Default step count returns 48 + 1 points; identical endpoints stay put.
+    const defaultArc = buildCurvedArc(from, to);
+    expect(defaultArc).toHaveLength(49);
+    const still = buildCurvedArc(from, from);
+    expect(still).toHaveLength(49);
+    expect(still.every((p) => p[0] === from[0] && p[1] === from[1])).toBe(true);
+    // Minimum of two steps (three points) is enforced.
+    expect(buildCurvedArc(from, to, 0)).toHaveLength(3);
+    // Input tuples are not mutated.
+    expect(from).toEqual([113.92, 22.55]);
+  });
+
+  it("computes a closed counter-clockwise convex hull", () => {
+    const square: Array<[number, number]> = [
+      [0, 0],
+      [2, 0],
+      [2, 2],
+      [0, 2],
+      [1, 1], // interior point must be dropped
+    ];
+    const hull = computeConvexHull(square);
+    expect(hull).toHaveLength(5); // 4 vertices + closing vertex
+    expect(hull[0]).toEqual(hull[hull.length - 1]);
+    // Signed shoelace area is positive for counter-clockwise rings.
+    let twiceArea = 0;
+    for (let i = 0; i < hull.length - 1; i += 1) {
+      twiceArea += hull[i][0] * hull[i + 1][1] - hull[i + 1][0] * hull[i][1];
+    }
+    expect(twiceArea / 2).toBeCloseTo(4, 6);
+    // No interior point survives on the boundary ring.
+    expect(hull.some((p) => p[0] === 1 && p[1] === 1)).toBe(false);
+    // Degenerate sets return an empty ring.
+    expect(computeConvexHull([[0, 0], [1, 1]])).toEqual([]);
+    expect(computeConvexHull([[0, 0], [1, 1], [2, 2]])).toEqual([]);
+    expect(computeConvexHull([])).toEqual([]);
+    // Duplicates do not break the chain.
+    expect(
+      computeConvexHull([
+        [0, 0],
+        [0, 0],
+        [3, 0],
+        [3, 0],
+        [0, 3],
+      ])
+    ).toHaveLength(4);
+  });
+
+  it("provides the 6 region presets and sane haversine distances", () => {
+    expect(REGION_PRESETS).toHaveLength(6);
+    expect(REGION_PRESET_BY_KEY.all.camera).toEqual([113.5, 21.8, 4.3]);
+    expect(REGION_PRESET_BY_KEY.homeland.lon).toBe(115.6);
+    expect(REGION_PRESET_BY_KEY.taiwan.zoom).toBe(7.6);
+    const km = haversineKm([116.1176, 24.2991], [114.1694, 22.3193]);
+    expect(km).toBeGreaterThan(200);
+    expect(km).toBeLessThan(380);
+    expect(haversineKm([115, 24], [115, 24])).toBe(0);
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/*  ToneContourChart                                                   */
+/* ------------------------------------------------------------------ */
+
+const SIX_TONES: Record<string, ToneSpec> = {
+  "1": { name: "陰平", value: "44" },
+  "2": { name: "陽平", value: "11" },
+  "3": { name: "上聲", value: "31" },
+  "5": { name: "去聲", value: "53" },
+  "7": { name: "陰入", value: "1" },
+  "8": { name: "陽入", value: "5" },
+};
+
+describe("ToneContourChart — five-level Chao pitch staff SVG", () => {
+  it("renders staff lines, tone names, Chao digits, curves and checked bars", () => {
+    const html = renderToStaticMarkup(
+      createElement(ToneContourChart, { tones: SIX_TONES, lang: "zh" })
+    );
+    expect(html).toContain("<svg");
+    expect(html).toContain('viewBox="0 0');
+    // Staff pitch levels 5 → 1.
+    for (const level of ["5", "4", "3", "2", "1"]) {
+      expect(html).toContain(`>${level}</text>`);
+    }
+    // All six tone names and Chao values appear.
+    for (const name of ["陰平", "陽平", "上聲", "去聲", "陰入", "陽入"]) {
+      expect(html).toContain(`>${name}</text>`);
+    }
+    for (const value of ["44", "11", "31", "53"]) {
+      expect(html).toContain(`>${value}</text>`);
+    }
+    // Mineral tone-category colours: 平 indigo, 上 malachite, 去 vermilion, 入 ochre.
+    expect(html).toContain("#244C6E");
+    expect(html).toContain("#2A7B68");
+    expect(html).toContain("#B83B28");
+    expect(html).toContain("#C48324");
+    // Smooth pitch curves + circular start/end anchor dots (4 multi-digit tones × 2).
+    expect((html.match(/<path/g) ?? []).length).toBeGreaterThanOrEqual(8);
+    expect((html.match(/<circle/g) ?? []).length).toBe(8);
+    // Checked 入 tones are marked with the glottal ʔ and staccato bars.
+    expect((html.match(/ʔ/g) ?? []).length).toBeGreaterThanOrEqual(2);
+    expect(html).not.toContain("NaN");
+    expect(html).not.toContain("undefined");
+  });
+
+  it("draws checked tones as short glottal bars without anchor dots", () => {
+    const html = renderToStaticMarkup(
+      createElement(ToneContourChart, {
+        tones: {
+          "7": { name: "陰入", value: "2" },
+          "8": { name: "陽入", value: "5" },
+        },
+        compact: true,
+      })
+    );
+    expect(html).toContain("<svg");
+    expect(html).toContain("ʔ");
+    expect(html).toContain('stroke-linecap="round"');
+    // No circular start/end anchor dots for checked bars.
+    expect(html).not.toContain("<circle");
+    expect(html).toContain("#C48324");
+  });
+
+  it("handles missing Chao values gracefully and sorts tone classes cleanly", () => {
+    const html = renderToStaticMarkup(
+      createElement(ToneContourChart, {
+        tones: {
+          "01": { name: "超陰平", value: "35" },
+          "1": { name: "陰平", value: "" },
+          "2": { name: "陽平", value: "24" },
+        },
+      })
+    );
+    expect(html).toContain("?");
+    expect(html).toContain("超陰平");
+    expect(html).toContain("35");
+    expect(html).toContain("24");
+    // Tone class 1 precedes its sub-class 01, which precedes tone 2.
+    const idx1 = html.indexOf(">陰平</text>");
+    const idx01 = html.indexOf(">超陰平</text>");
+    const idx2 = html.indexOf(">陽平</text>");
+    expect(idx1).toBeGreaterThan(-1);
+    expect(idx01).toBeGreaterThan(idx1);
+    expect(idx2).toBeGreaterThan(idx01);
+  });
+
+  it("renders an editorial placeholder when no tones are recorded", () => {
+    const html = renderToStaticMarkup(createElement(ToneContourChart, { tones: {} }));
+    expect(html).not.toContain("<svg");
+    expect(html).toContain("暫無聲調記音資料");
+    const enHtml = renderToStaticMarkup(
+      createElement(ToneContourChart, { tones: {}, lang: "en" })
+    );
+    expect(enHtml).toContain("No tone data recorded");
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/*  StackedBar                                                         */
+/* ------------------------------------------------------------------ */
+
+const BAR_SEGMENTS: StackedSegment[] = [
+  { key: "a", label: "梅惠", value: 50, color: "#B83B28", sublabel: "50%" },
+  { key: "b", label: "龍華", value: 30, color: "#244C6E" },
+  { key: "c", label: "汀州", value: 20, color: "#2A7B68" },
+];
+
+describe("StackedBar — proportion bar & selection callback", () => {
+  it("renders proportional buttons, dims inactive segments and marks active", () => {
+    const html = renderToStaticMarkup(
+      createElement(StackedBar, {
+        segments: BAR_SEGMENTS,
+        activeKey: "b",
+        onSelect: () => undefined,
+        height: 12,
+      })
+    );
+    expect((html.match(/<button/g) ?? []).length).toBe(3);
+    expect((html.match(/aria-pressed="true"/g) ?? []).length).toBe(1);
+    expect((html.match(/aria-pressed="false"/g) ?? []).length).toBe(2);
+    // Non-active segments are dimmed to opacity 0.2.
+    expect((html.match(/opacity:0\.2\b/g) ?? []).length).toBe(2);
+    expect(html).toContain("width:50%");
+    expect(html).toContain("width:30%");
+    expect(html).toContain("width:20%");
+    expect(html).toContain("梅惠");
+  });
+
+  it("renders a non-interactive bar when no callback is supplied", () => {
+    const html = renderToStaticMarkup(
+      createElement(StackedBar, { segments: BAR_SEGMENTS })
+    );
+    expect(html).not.toContain("<button");
+    expect(html).toContain('role="img"');
+    expect(html).toContain("龍華: 30.00 / 100.00");
+  });
+
+  it("renders a muted placeholder for empty or zero segments", () => {
+    const html = renderToStaticMarkup(
+      createElement(StackedBar, {
+        segments: [{ key: "z", label: "零", value: 0, color: "#000000" }],
+      })
+    );
+    expect(html).toContain("—");
+    expect(html).not.toContain("<button");
+  });
+
+  it("invokes onSelect with the segment key and toggles active back to null", async () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const root: Root = createRoot(host);
+    const onSelect = vi.fn();
+    const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    env.IS_REACT_ACT_ENVIRONMENT = true;
+
+    try {
+      await act(async () => {
+        root.render(
+          createElement(StackedBar, {
+            segments: BAR_SEGMENTS,
+            activeKey: null,
+            onSelect,
+          })
+        );
+      });
+      const buttons = host.querySelectorAll("button");
+      expect(buttons).toHaveLength(3);
+      await act(async () => {
+        buttons[1].dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      });
+      expect(onSelect).toHaveBeenCalledTimes(1);
+      expect(onSelect).toHaveBeenLastCalledWith("b");
+
+      // Re-render with "b" active: clicking it toggles selection off.
+      await act(async () => {
+        root.render(
+          createElement(StackedBar, {
+            segments: BAR_SEGMENTS,
+            activeKey: "b",
+            onSelect,
+          })
+        );
+      });
+      const activeButtons = host.querySelectorAll("button");
+      await act(async () => {
+        activeButtons[1].dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      });
+      expect(onSelect).toHaveBeenCalledTimes(2);
+      expect(onSelect).toHaveBeenLastCalledWith(null);
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+      host.remove();
+    }
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/*  Additional SVG viz smoke checks                                    */
+/* ------------------------------------------------------------------ */
+
+function readData<T>(name: string): T {
+  const g = globalThis as { process?: { cwd?: () => string } };
+  const root = g.process?.cwd?.() ?? ".";
+  return JSON.parse(readFileSync(`${root}/public/data/${name}`, "utf8")) as T;
+}
+
+describe("Data bundle — structural sanity", () => {
+  const manifest = readData<AtlasManifest>("atlas_manifest.json");
+  const dialects = readData<DialectRecord[]>("dialects.json");
+
+  it("matches atlas_manifest.json counts against dialects.json", () => {
+    expect(manifest.version).toBe("0.1.0");
+    expect(dialects).toHaveLength(manifest.dialects_total);
+    expect(manifest.dialects_total).toBe(229);
+    expect(dialects.filter((d) => d.is_historical)).toHaveLength(manifest.dialects_historical);
+    expect(manifest.dialects_historical).toBe(4);
+    expect(dialects.filter((d) => !d.is_historical)).toHaveLength(manifest.dialects_modern);
+    expect(manifest.dialects_modern).toBe(225);
+  });
+
+  it("contains well-formed dialect records with tones and MDS coordinates", () => {
+    const slugs = new Set<string>();
+    let modernWithMdsClad = 0;
+    let modernWithMdsPhon = 0;
+    let historicalWithMds = 0;
+    for (const d of dialects) {
+      expect(slugs.has(d.slug)).toBe(false);
+      slugs.add(d.slug);
+      expect(typeof d.name_trad).toBe("string");
+      expect(d.name_trad.length).toBeGreaterThan(0);
+      expect(Number.isFinite(d.lat)).toBe(true);
+      expect(Number.isFinite(d.lon)).toBe(true);
+      expect(["standard", "core", "taiwan", "mcpdict"]).toContain(d.tier);
+      expect(d.tones).toBeTruthy();
+      for (const [key, spec] of Object.entries(d.tones)) {
+        expect(key).toMatch(/^[0-9]+[ab]?$/);
+        expect(typeof spec.name).toBe("string");
+        expect(spec.value).toMatch(/^\d*$/);
+      }
+      if (d.is_historical) {
+        expect(d.mds_clad).toBeNull();
+        expect(d.mds_phon).toBeNull();
+        if (d.mds_clad !== null) historicalWithMds += 1;
+      } else {
+        expect(Array.isArray(d.mds_clad)).toBe(true);
+        expect(Array.isArray(d.mds_phon)).toBe(true);
+        if (Array.isArray(d.mds_clad) && d.mds_clad.every(Number.isFinite)) {
+          modernWithMdsClad += 1;
+        }
+        if (Array.isArray(d.mds_phon) && d.mds_phon.every(Number.isFinite)) {
+          modernWithMdsPhon += 1;
+        }
+      }
+      // No dictionary definitions/glosses or machine-specific paths leak in.
+      expect(`${d.location} ${d.reference}`).not.toContain("/Users/");
+    }
+    expect(historicalWithMds).toBe(0);
+    expect(modernWithMdsClad).toBe(225);
+    expect(modernWithMdsPhon).toBe(225);
+    // Standard + core + Taiwan + MCPDict coverage.
+    expect(slugs.has("meixian")).toBe(true);
+    expect(slugs.has("huiyang")).toBe(true);
+    expect(slugs.has("changting")).toBe(true);
+    expect(slugs.has("tw-sixian")).toBe(true);
+    expect(slugs.has("mcp:成都龍潭")).toBe(true);
+  });
+
+  it("keeps distances, islands, diachrony, surprisal & char shards consistent", () => {
+    const distances = readData<DistancesFile>("distances.json");
+    const islands = readData<IslandsFile>("islands.json");
+    const diachrony = readData<DiachronyFile>("diachrony.json");
+    const surprisal = readData<SurprisalFile>("surprisal.json");
+    const charIndex = readData<CharIndexFile>("char_index.json");
+    const slugs = new Set(dialects.map((d) => d.slug));
+
+    // Distances matrix.
+    expect(distances.slugs).toHaveLength(225);
+    expect(distances.clad_upper).toHaveLength((225 * 224) / 2);
+    expect(distances.phon_upper).toHaveLength((225 * 224) / 2);
+    expect(new Set(distances.slugs).size).toBe(225);
+    for (const slug of distances.slugs) {
+      expect(slugs.has(slug)).toBe(true);
+      expect(distances.nearest_clad[slug]?.length).toBeGreaterThan(0);
+      expect(distances.nearest_phon[slug]?.length).toBeGreaterThan(0);
+    }
+
+    // Islands / Paper E2.
+    expect(islands.homelands).toHaveLength(7);
+    expect(islands.attributions).toHaveLength(manifest.island_attributions);
+    expect(manifest.island_attributions).toBe(82);
+    expect(islands.attributions.filter((a) => a.is_strict_island)).toHaveLength(42);
+    for (const a of islands.attributions) {
+      expect(slugs.has(a.slug)).toBe(true);
+      expect(islands.homelands.some((h) => h.key === a.top1_homeland)).toBe(true);
+      expect(a.displacement_km).toBeGreaterThanOrEqual(0);
+      expect(a.founder_retention).toBeGreaterThanOrEqual(0);
+      expect(a.founder_retention).toBeLessThanOrEqual(1);
+    }
+
+    // Diachrony.
+    expect(diachrony.axes).toHaveLength(3);
+    expect(diachrony.shifts).toHaveLength(manifest.diachronic_tests);
+    expect(manifest.diachronic_tests).toBe(459);
+    for (const axis of diachrony.axes) {
+      expect(axis.points.length).toBeGreaterThanOrEqual(2);
+      for (const p of axis.points) {
+        expect(Number.isFinite(p.lat)).toBe(true);
+        expect(Number.isFinite(p.lon)).toBe(true);
+      }
+    }
+    for (const row of diachrony.shifts) {
+      expect(row.old_rate).toBeGreaterThanOrEqual(0);
+      expect(row.new_rate).toBeLessThanOrEqual(1);
+      expect(row.old_ci).toHaveLength(2);
+      expect(row.new_ci).toHaveLength(2);
+      expect(Number.isFinite(row.delta_pp)).toBe(true);
+    }
+    expect(diachrony.examples.length).toBeGreaterThan(0);
+    expect(diachrony.diffusion.length).toBeGreaterThan(0);
+
+    // Surprisal & QA.
+    expect(surprisal.substratum).toHaveLength(manifest.substratum_candidates);
+    expect(manifest.substratum_candidates).toBe(150);
+    expect(surprisal.qa_rows).toHaveLength(manifest.qa_anomalies);
+    expect(manifest.qa_anomalies).toBe(189);
+    expect(surprisal.top500).toHaveLength(manifest.surprisal_audit_rows);
+    expect(manifest.surprisal_audit_rows).toBe(500);
+    const dialectSet = new Set(dialects.map((d) => d.slug));
+    for (const row of surprisal.substratum) {
+      for (const s of row.dialect_slugs) expect(dialectSet.has(s)).toBe(true);
+      expect(Number.isFinite(row.mean_mc_surp)).toBe(true);
+      expect(Number.isFinite(row.mean_peer_surp)).toBe(true);
+    }
+    for (const row of surprisal.qa_rows) {
+      expect(dialectSet.has(row.dialect_slug)).toBe(true);
+      expect(typeof row.raw_cell).toBe("string");
+      expect(typeof row.suggested_fix).toBe("string");
+      expect(row.line_no).toBeGreaterThan(0);
+    }
+    for (const row of surprisal.top500) {
+      expect(dialectSet.has(row.dialect_slug)).toBe(true);
+      expect(Number.isFinite(row.surp_mc)).toBe(true);
+      expect(Number.isFinite(row.surp_peer)).toBe(true);
+    }
+
+    // Character index + shard lookup (魚 and 侯).
+    expect(charIndex.shards).toBe(128);
+    expect(Object.keys(charIndex.chars)).toHaveLength(manifest.char_count_total);
+    expect(manifest.char_count_total).toBe(17775);
+    const fishMeta = charIndex.chars["魚"];
+    expect(fishMeta).toBeDefined();
+    expect(fishMeta[1]).toBeGreaterThan(200);
+    const shardHex = (ord: number): string => (ord % 128).toString(16).padStart(2, "0");
+    const fishShard = readData<Record<string, CharEntry>>(`chars/${shardHex("魚".codePointAt(0)!)}.json`);
+    const fish = fishShard["魚"];
+    expect(fish).toBeDefined();
+    expect(Array.isArray(fish.mc)).toBe(true);
+    expect(fish.mc[0].mc_pos.length).toBeGreaterThan(0);
+    const fishMeixian = fish.r["meixian"];
+    expect(fishMeixian?.length).toBeGreaterThan(0);
+    expect(fishMeixian[0]).toHaveLength(7);
+    expect(fishMeixian[0][1]).toContain("ŋ");
+    expect(fish.r["mcp:1860新安"]?.[0]?.[1]).toBe("ŋ̍2");
+  });
+});
+
+describe("Bespoke SVG visualizations — render smoke checks", () => {
+  const dialects = readData<DialectRecord[]>("dialects.json");
+  const diachrony = readData<DiachronyFile>("diachrony.json");
+  const surprisal = readData<SurprisalFile>("surprisal.json");
+
+  it("renders MdsScatter with focal diamond, crosshairs and 225 modern points", () => {
+    const html = renderToStaticMarkup(
+      createElement(MdsScatter, {
+        dialects,
+        metric: "clad",
+        focalSlug: "meixian",
+        selectedSlug: "huiyang",
+        lang: "zh",
+      })
+    );
+    expect(html).toContain("<svg");
+    expect(html).toContain("rotate(45");
+    expect(html).toContain("stroke-dasharray=\"3 3\"");
+    expect(html).toContain("梅縣");
+    expect(html).toContain("225 現代方言點");
+    expect(html).not.toContain("NaN");
+  });
+
+  it("renders DiachronySlopeChart dumbbell rows with Δpp readout & significance pill", () => {
+    const rows = diachrony.shifts.filter(
+      (s) => s.axis === "A2" && s.span_id === "A2_1860_baoan"
+    );
+    const html = renderToStaticMarkup(
+      createElement(DiachronySlopeChart, {
+        rows,
+        year1: 1860,
+        year2: 2004,
+        lang: "zh",
+      })
+    );
+    expect(html).toContain("<svg");
+    expect(html).toContain("pp");
+    expect(html).toContain("q &lt; 0.05");
+    expect(html).toContain("1860 T1 舊讀");
+    expect(html).toContain("2004 T2 新讀");
+    expect(html).toContain("0%");
+    expect(html).toContain("100%");
+    expect(html).not.toContain("NaN");
+  });
+
+  it("renders SurprisalScatter quadrant backdrops and top-500 dots", () => {
+    const html = renderToStaticMarkup(
+      createElement(SurprisalScatter, {
+        rows: surprisal.top500,
+        lang: "zh",
+      })
+    );
+    expect(html).toContain("<svg");
+    expect(html).toContain("Q1 上游勘誤候選");
+    expect(html).toContain("Q3 地方文白／接觸");
+    expect(html).toContain("低同儕 Q2");
+    expect(html).toContain("MC 驚奇度");
+    expect(html).toContain("同儕驚奇度");
+    expect((html.match(/role="button"/g) ?? []).length).toBe(500);
+    expect(html).not.toContain("NaN");
+  });
+});

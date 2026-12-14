@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.work_wp3/
+__pycache__/
+*.pyc
+*.tsbuildinfo
+.DS_Store
+*.log
+.vite/

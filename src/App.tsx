@@ -1,0 +1,1484 @@
+/**
+ * HakkaAtlas — Root Application
+ *
+ * Wires all five modes (字音地圖 · 同言線 · 親緣與方言島 · 百年演變 · 驚奇度質檢)
+ * around a shared warm-paper state model, lazily loads the static atlas bundle,
+ * computes map layers for each mode, and orchestrates the full-bleed AtlasMap,
+ * floating left rail, right slide-over Inspector and bottom Comparator drawer.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { JSX } from "react";
+import { PanelLeftClose, PanelLeftOpen, RotateCcw } from "lucide-react";
+import type {
+  AtlasManifest,
+  AtlasMapHandle,
+  AtlasMode,
+  BasemapStyle,
+  CharEntry,
+  CharIndexFile,
+  CharScope,
+  CharSlot,
+  DiachronyFile,
+  DialectRecord,
+  DisplayScheme,
+  DistanceMetric,
+  DistancesFile,
+  IslandsFile,
+  Lang,
+  MapArcDatum,
+  MapPointDatum,
+  MapPolygonDatum,
+  MCFeatureSpec,
+  MCValuesFile,
+  SurprisalFile,
+} from "./types/atlas";
+import { pickLang, subgroupLabel, t } from "./i18n/strings";
+import {
+  CATEGORICAL_PALETTE,
+  OTHER_BUCKET_COLOR,
+  OTHER_BUCKET_KEY,
+  QUADRANT_COLORS,
+  assignCategoryColors,
+  formatReadingByScheme,
+  interpolateDistanceColor,
+  subgroupColor,
+} from "./utils/colors";
+import { REGION_PRESET_BY_KEY, computeConvexHull } from "./utils/geo";
+import {
+  getPairwiseDistance,
+  loadCharIndex,
+  loadDiachrony,
+  loadDialects,
+  loadDistances,
+  loadIslands,
+  loadMCFeatures,
+  loadMCValues,
+  loadManifest,
+  loadSurprisal,
+  lookupCharData,
+} from "./data/loader";
+import { TopBar } from "./components/TopBar";
+import { AtlasMap } from "./components/AtlasMap";
+import { DialectInspector } from "./components/DialectInspector";
+import { ComparatorDrawer } from "./components/ComparatorDrawer";
+import {
+  CharMapPanel,
+  reflexKeyFor,
+  scopeDialectsFor,
+} from "./components/modes/CharMapPanel";
+import { IsoglossPanel } from "./components/modes/IsoglossPanel";
+import { PhylogenyPanel } from "./components/modes/PhylogenyPanel";
+import type { PhylogenySubMode } from "./components/modes/PhylogenyPanel";
+import { DiachronyView } from "./components/modes/DiachronyView";
+import { SurprisalPanel } from "./components/modes/SurprisalPanel";
+import type { SurprisalTab } from "./components/modes/SurprisalPanel";
+import { QUADRANT_META, resolveQuadrantKey } from "./components/viz/SurprisalScatter";
+import type { QuadrantKey } from "./components/viz/SurprisalScatter";
+
+/* ------------------------------------------------------------------ */
+/*  Static helpers                                                     */
+/* ------------------------------------------------------------------ */
+
+interface AtlasDataBundle {
+  manifest: AtlasManifest;
+  dialects: DialectRecord[];
+  charIndex: CharIndexFile;
+  mcFeatures: MCFeatureSpec[];
+  mcValues: MCValuesFile;
+  distances: DistancesFile;
+  islands: IslandsFile;
+  diachrony: DiachronyFile;
+  surprisal: SurprisalFile;
+}
+
+interface CharMapLayerData {
+  points: MapPointDatum[];
+}
+
+interface IsoMapLayerData {
+  points: MapPointDatum[];
+  polygons: MapPolygonDatum[];
+}
+
+interface PhyMapLayerData {
+  points: MapPointDatum[];
+  arcs: MapArcDatum[];
+}
+
+const MODE_ORDER: AtlasMode[] = ["char", "isogloss", "phylogeny", "diachrony", "surprisal"];
+const NO_POINTS: MapPointDatum[] = [];
+const NO_ARCS: MapArcDatum[] = [];
+const NO_POLYGONS: MapPolygonDatum[] = [];
+
+const ISO_STATE_ZH: Record<string, string> = {
+  ALL_ASP: "全送氣",
+  MOSTLY_ASP: "多數送氣",
+  MIXED: "混雜",
+  MOSTLY_UNASP: "多數不送氣",
+  TO_PING: "併入陰平",
+  TO_SHANG: "併入上聲",
+  TO_QU: "併入去聲",
+  TO_RU: "併入入聲",
+  INDEP: "獨立調類",
+  CANON: "規則存古",
+  F: "f",
+  V: "v/ʋ",
+  H: "h",
+  K: "k",
+  OTHER: "其他",
+  PTK: "保留 -p/-t/-k",
+  TWO_TYPES: "兩類塞音尾",
+  ONE_TYPE: "單一塞音尾",
+  GLOTTAL_ONLY: "僅喉塞尾",
+  NONE: "無塞音尾",
+  M: "保留 -m",
+  N: "併入 -n",
+  NG: "併入 -ŋ",
+  NASAL_V: "鼻化元音",
+  ZERO: "韻尾脫落",
+  SPLIT: "陰陽分立",
+  MERGED: "合流",
+  LABIAL: "雙唇",
+  DENTAL: "齒音",
+  ALVEOLAR: "齒齦",
+  RETROFLEX: "捲舌",
+  POSTALVEOLAR: "齦後",
+  PALATAL: "齦腭",
+  VELAR: "軟腭",
+  GLOTTAL: "喉音",
+  HIGH: "高接觸",
+  MODERATE: "中度接觸",
+  LOW: "低接觸",
+  ASP: "送氣",
+  UNASP: "不送氣",
+  VOICED: "濁音",
+  FRIC: "擦音",
+};
+
+function parseHashParams(): URLSearchParams {
+  if (typeof window === "undefined") return new URLSearchParams();
+  return new URLSearchParams(window.location.hash.replace(/^#/, ""));
+}
+
+function readInitialMode(): AtlasMode {
+  const raw = parseHashParams().get("mode");
+  return raw && (MODE_ORDER as string[]).includes(raw) ? (raw as AtlasMode) : "char";
+}
+
+function readInitialLang(): Lang {
+  return parseHashParams().get("lang") === "en" ? "en" : "zh";
+}
+
+function readInitialBasemap(): BasemapStyle {
+  return parseHashParams().get("basemap") === "modern" ? "modern" : "editorial";
+}
+
+function clampNumber(v: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, v));
+}
+
+function isoStateLabel(feature: MCFeatureSpec, code: string, lang: Lang): string {
+  const spec = feature.codes.find((c) => c.code === code);
+  if (lang === "zh") return ISO_STATE_ZH[code] ?? spec?.name ?? code;
+  return spec?.name ?? code;
+}
+
+function subgroupText(lang: Lang, d: DialectRecord): string {
+  return subgroupLabel(lang, d.subgroup_short, d.subgroup_en);
+}
+
+/* ------------------------------------------------------------------ */
+/*  Loading skeleton & error views                                     */
+/* ------------------------------------------------------------------ */
+
+function ArchivalLoadingSkeleton({ lang }: { lang: Lang }): JSX.Element {
+  const ui = t(lang);
+  return (
+    <div className="flex h-screen w-screen flex-col overflow-hidden bg-paper">
+      <header className="flex h-[52px] shrink-0 items-center justify-between gap-3 border-b border-paper-border bg-paper-elevated/95 px-3.5">
+        <div className="flex items-center gap-2.5">
+          <div className="grid h-8 w-8 shrink-0 place-items-center rounded-[7px] bg-seal font-serif text-[17px] font-semibold leading-none text-paper-elevated shadow-atlasSm">
+            客
+          </div>
+          <div className="flex flex-col justify-center leading-none">
+            <div className="font-serif text-[17px] font-semibold tracking-[0.015em] text-ink">
+              {ui.brand.name}
+            </div>
+            <div className="mt-1 text-[10.5px] tracking-[0.04em] text-ink-muted">
+              {ui.brand.subtitle}
+            </div>
+          </div>
+        </div>
+        <div className="atlas-skeleton hidden h-8 w-[330px] rounded-full sm:block" />
+        <div className="atlas-skeleton h-8 w-[130px] rounded-full" />
+      </header>
+      <div className="relative flex flex-1 items-center justify-center overflow-hidden bg-[#DDE6EC]">
+        <div
+          className="absolute inset-0 opacity-50"
+          style={{
+            backgroundImage: "radial-gradient(#C8BFB0 0.7px, transparent 0.7px)",
+            backgroundSize: "26px 26px",
+          }}
+          aria-hidden="true"
+        />
+        <div className="atlas-panel relative z-10 w-[min(430px,calc(100vw-32px))] rounded-2xl p-7 text-center">
+          <div className="mx-auto grid h-12 w-12 place-items-center rounded-xl bg-seal font-serif text-[26px] font-semibold leading-none text-paper-elevated shadow-atlasSm">
+            客
+          </div>
+          <div className="mt-3 font-serif text-[24px] font-semibold tracking-tight text-ink">
+            {ui.brand.name}
+          </div>
+          <div className="mt-1 font-serif text-[13px] text-ink-secondary">
+            {ui.brand.subtitle}
+          </div>
+          <div className="mt-5 text-[11.5px] text-ink-muted">{ui.common.loading}</div>
+          <div className="mt-3 space-y-2" aria-hidden="true">
+            <div className="atlas-skeleton mx-auto h-2 w-full rounded-full" />
+            <div className="atlas-skeleton mx-auto h-2 w-4/5 rounded-full" />
+            <div className="atlas-skeleton mx-auto h-2 w-3/5 rounded-full" />
+          </div>
+          <div className="mt-4 font-mono text-[9px] uppercase tracking-[0.18em] text-ink-muted/80">
+            {ui.brand.edition}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function LoadErrorView({ lang, message }: { lang: Lang; message: string }): JSX.Element {
+  const ui = t(lang);
+  return (
+    <div className="flex h-screen w-screen items-center justify-center bg-paper p-6">
+      <div className="atlas-panel w-full max-w-md rounded-2xl p-6 text-center">
+        <div className="mx-auto grid h-10 w-10 place-items-center rounded-xl bg-seal-soft font-serif text-[20px] font-semibold text-seal">
+          客
+        </div>
+        <h1 className="mt-3 font-serif text-[18px] font-semibold text-ink">
+          {ui.errors.dataLoad}
+        </h1>
+        <p className="mt-1.5 break-words text-[11.5px] leading-relaxed text-ink-secondary">
+          {message}
+        </p>
+        <button
+          type="button"
+          onClick={() => window.location.reload()}
+          className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-seal/40 bg-seal-soft/70 px-3.5 py-1.5 text-[12px] font-medium text-seal transition hover:bg-seal-soft"
+        >
+          <RotateCcw size={12} strokeWidth={2} aria-hidden="true" />
+          {pickLang(lang, "重新載入", "Reload")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  App                                                                */
+/* ------------------------------------------------------------------ */
+
+export function App(): JSX.Element {
+  /* --------------------------- Global state --------------------------- */
+  const [mode, setMode] = useState<AtlasMode>(() => readInitialMode());
+  const [lang, setLang] = useState<Lang>(() => readInitialLang());
+  const [basemap, setBasemap] = useState<BasemapStyle>(() => readInitialBasemap());
+  const [selectedSlug, setSelectedSlug] = useState<string | null>(() => {
+    const slug = parseHashParams().get("slug");
+    return slug && slug.trim() ? slug : null;
+  });
+  const [hoveredSlug, setHoveredSlug] = useState<string | null>(null);
+  const [pinnedSlugs, setPinnedSlugs] = useState<string[]>([]);
+  const [leftRailOpen, setLeftRailOpen] = useState(true);
+  const [comparatorOpen, setComparatorOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [flyToTarget, setFlyToTarget] = useState<{
+    lon: number;
+    lat: number;
+    zoom: number;
+    seq: number;
+  } | null>(null);
+  const flySeqRef = useRef(0);
+  const mapRefHandle = useRef<AtlasMapHandle | null>(null);
+
+  /* --------------------------- Data loading --------------------------- */
+  const [data, setData] = useState<AtlasDataBundle | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoadError(null);
+    Promise.all([
+      loadManifest(),
+      loadDialects(),
+      loadCharIndex(),
+      loadMCFeatures(),
+      loadMCValues(),
+      loadDistances(),
+      loadIslands(),
+      loadDiachrony(),
+      loadSurprisal(),
+    ])
+      .then(
+        ([
+          manifest,
+          dialects,
+          charIndex,
+          mcFeatures,
+          mcValues,
+          distances,
+          islands,
+          diachrony,
+          surprisal,
+        ]) => {
+          if (cancelled) return;
+          setData({
+            manifest,
+            dialects,
+            charIndex,
+            mcFeatures,
+            mcValues,
+            distances,
+            islands,
+            diachrony,
+            surprisal,
+          });
+        }
+      )
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setLoadError(err instanceof Error ? err.message : String(err));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  /* --------------------------- Mode 1 state --------------------------- */
+  const [selectedChar, setSelectedChar] = useState<string>(() => {
+    const raw = parseHashParams().get("char");
+    return raw && raw.trim() ? Array.from(raw.trim())[0] : "魚";
+  });
+  const [charSlot, setCharSlot] = useState<CharSlot>("onset");
+  const [charScheme, setCharScheme] = useState<DisplayScheme>("ipa");
+  const [charScope, setCharScope] = useState<CharScope>("all");
+  const [charIncludeHistorical, setCharIncludeHistorical] = useState(false);
+  const [showCoreLabels, setShowCoreLabels] = useState(false);
+  const [activeReflex, setActiveReflex] = useState<string | null>(null);
+  const [hoveredReflex, setHoveredReflex] = useState<string | null>(null);
+  const [charEntryState, setCharEntryState] = useState<{
+    char: string;
+    entry: CharEntry | null;
+  } | null>(null);
+
+  /* --------------------------- Mode 2 state --------------------------- */
+  const [isoFeatureId, setIsoFeatureId] = useState<string>("ISO_05");
+  const [isoActiveState, setIsoActiveState] = useState<string | null>(null);
+  const [isoHoveredState, setIsoHoveredState] = useState<string | null>(null);
+  const [isoShowHull, setIsoShowHull] = useState(false);
+
+  /* --------------------------- Mode 3 state --------------------------- */
+  const [phySubMode, setPhySubMode] = useState<PhylogenySubMode>("affinity");
+  const [focalSlug, setFocalSlug] = useState<string>("meixian");
+  const [phyMetric, setPhyMetric] = useState<DistanceMetric>("clad");
+  const [phyTopK, setPhyTopK] = useState<number>(8);
+  const [showMds, setShowMds] = useState<boolean>(true);
+  const [islandStrictOnly, setIslandStrictOnly] = useState<boolean>(false);
+  const [islandRegion, setIslandRegion] = useState<string | null>(null);
+  const [showMigrationArcs, setShowMigrationArcs] = useState<boolean>(true);
+
+  /* --------------------------- Mode 5 state --------------------------- */
+  const [surpTab, setSurpTab] = useState<SurprisalTab>("q2");
+  const [activeSubstratumRank, setActiveSubstratumRank] = useState<number | null>(null);
+  const [activeQuadrant, setActiveQuadrant] = useState<QuadrantKey | null>(null);
+
+  /* --------------------------- Derived lookups ------------------------ */
+  const dialectBySlug = useMemo(() => {
+    const map = new Map<string, DialectRecord>();
+    if (data) for (const d of data.dialects) map.set(d.slug, d);
+    return map;
+  }, [data]);
+
+  const selectedDialect = useMemo<DialectRecord | null>(() => {
+    if (!selectedSlug) return null;
+    return dialectBySlug.get(selectedSlug) ?? null;
+  }, [selectedSlug, dialectBySlug]);
+
+  const flyTo = useCallback((lon: number, lat: number, zoom = 5.6): void => {
+    flySeqRef.current += 1;
+    setFlyToTarget({ lon, lat, zoom, seq: flySeqRef.current });
+  }, []);
+
+  /* --------------------------- Effects -------------------------------- */
+
+  // Resolve simplified URL characters once the index is available.
+  useEffect(() => {
+    if (!data) return;
+    if (selectedChar && !Object.prototype.hasOwnProperty.call(data.charIndex.chars, selectedChar)) {
+      const trad = data.charIndex.simp_to_trad[selectedChar];
+      if (trad && Object.prototype.hasOwnProperty.call(data.charIndex.chars, trad)) {
+        setSelectedChar(trad);
+      }
+    }
+  }, [data, selectedChar]);
+
+  // Load the character entry for Mode 1 so App and CharMapPanel share one fetch.
+  useEffect(() => {
+    if (!data || mode !== "char" || !selectedChar) return;
+    let cancelled = false;
+    lookupCharData(selectedChar)
+      .then((res) => {
+        if (!cancelled) setCharEntryState({ char: selectedChar, entry: res.entry });
+      })
+      .catch(() => {
+        if (!cancelled) setCharEntryState({ char: selectedChar, entry: null });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [data, mode, selectedChar]);
+
+  // Camera defaults when entering a mode (and on first atlas load).
+  useEffect(() => {
+    if (!data) return;
+    if (mode === "char") {
+      flyTo(115.6, 24.4, 5.8);
+    } else if (mode === "isogloss") {
+      flyTo(115.6, 24.7, 5.8);
+    } else if (mode === "phylogeny") {
+      if (phySubMode === "islands") {
+        const preset = REGION_PRESET_BY_KEY.islands;
+        flyTo(preset.lon, preset.lat, preset.zoom);
+      } else {
+        const focal = dialectBySlug.get(focalSlug);
+        if (focal && !focal.is_historical) flyTo(focal.lon, focal.lat, 5.6);
+        else flyTo(115.6, 24.4, 5.6);
+      }
+    } else if (mode === "surprisal") {
+      flyTo(110.8, 24.2, 4.2);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, mode]);
+
+  // Escape closes the Inspector first, then the Comparator drawer.
+  useEffect(() => {
+    const handleKey = (event: KeyboardEvent): void => {
+      if (event.key !== "Escape") return;
+      if (selectedSlug) {
+        setSelectedSlug(null);
+        return;
+      }
+      if (comparatorOpen) setComparatorOpen(false);
+    };
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [selectedSlug, comparatorOpen]);
+
+  // Lightweight URL hash state sync (#mode=char&char=魚&s...).
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams();
+    if (mode !== "char") params.set("mode", mode);
+    if (lang !== "zh") params.set("lang", lang);
+    if (basemap !== "editorial") params.set("basemap", basemap);
+    if (mode === "char" && selectedChar && selectedChar !== "魚") {
+      params.set("char", selectedChar);
+    }
+    if (selectedSlug) params.set("slug", selectedSlug);
+    if (mode === "phylogeny" && focalSlug !== "meixian") params.set("focal", focalSlug);
+    const query = params.toString();
+    const nextHash = query ? `#${query}` : "";
+    if (window.location.hash !== nextHash) {
+      window.history.replaceState(
+        null,
+        "",
+        `${window.location.pathname}${window.location.search}${nextHash}`
+      );
+    }
+  }, [mode, lang, basemap, selectedChar, selectedSlug, focalSlug]);
+
+  // Keep in sync when the user edits the URL hash directly.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handleHashChange = (): void => {
+      const params = parseHashParams();
+      const nextMode = params.get("mode");
+      if (nextMode && (MODE_ORDER as string[]).includes(nextMode)) {
+        setMode(nextMode as AtlasMode);
+        setHoveredSlug(null);
+      }
+      const nextLang = params.get("lang");
+      if (nextLang === "en" || nextLang === "zh") setLang(nextLang);
+      const nextBasemap = params.get("basemap");
+      if (nextBasemap === "modern" || nextBasemap === "editorial") {
+        setBasemap(nextBasemap);
+      }
+      const nextChar = params.get("char");
+      if (nextChar && nextChar.trim()) {
+        setSelectedChar(Array.from(nextChar.trim())[0]);
+        setActiveReflex(null);
+        setHoveredReflex(null);
+      }
+      const nextSlug = params.get("slug");
+      if (nextSlug !== null) setSelectedSlug(nextSlug.trim() || null);
+      const nextFocal = params.get("focal");
+      if (nextFocal && nextFocal.trim()) setFocalSlug(nextFocal.trim());
+    };
+    window.addEventListener("hashchange", handleHashChange);
+    return () => window.removeEventListener("hashchange", handleHashChange);
+  }, []);
+
+  /* --------------------------- Mode 1 layers -------------------------- */
+  const charMapLayer = useMemo<CharMapLayerData>(() => {
+    if (!data || mode !== "char") return { points: NO_POINTS };
+    const scoped = scopeDialectsFor(data.dialects, charScope, charIncludeHistorical);
+    const entryLoaded = charEntryState?.char === selectedChar;
+    const entry = entryLoaded ? charEntryState.entry : null;
+
+    const counts = new Map<string, number>();
+    if (entry) {
+      for (const d of scoped) {
+        const reading = entry.r[d.slug]?.[0];
+        if (!reading) continue;
+        const key = reflexKeyFor(reading, charSlot, charScheme, d.tones);
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+      }
+    }
+    const countsArr = Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
+    const { colorMap } = assignCategoryColors(countsArr, 9);
+    const slotLabel = t(lang).slots[charSlot].label;
+
+    const points: MapPointDatum[] = scoped.map((d) => {
+      const reading = entry?.r[d.slug]?.[0] ?? null;
+      const base = {
+        slug: d.slug,
+        lat: d.lat,
+        lon: d.lon,
+        tooltipTitle: d.name_trad,
+        tooltipSubtitle: `${subgroupText(lang, d)} · ${d.location}`,
+      };
+
+      if (!entryLoaded) {
+        return {
+          ...base,
+          color: "#B8B0A2",
+          radius: d.is_historical ? 4.4 : 3.5,
+          opacity: 0.62,
+          tooltipBadge: pickLang(lang, "記音載入中…", "Loading readings…"),
+          tooltipExtra: d.is_historical
+            ? pickLang(lang, "歷史文獻斷面", "Historical textual stratum")
+            : d.reference,
+          categoryKey: "loading",
+        };
+      }
+
+      if (!entry || !reading) {
+        return {
+          ...base,
+          color: "#C8BFB0",
+          radius: d.is_historical ? 3.8 : 3.2,
+          opacity: activeReflex || hoveredReflex ? 0.16 : 0.5,
+          tooltipBadge: pickLang(lang, "未收錄此字", "No reading recorded"),
+          tooltipExtra: d.location,
+          categoryKey: "__missing__",
+        };
+      }
+
+      const key = reflexKeyFor(reading, charSlot, charScheme, d.tones);
+      const color = colorMap.get(key) ?? OTHER_BUCKET_COLOR;
+      const matchesReflex = (target: string | null): boolean => {
+        if (target === null) return false;
+        if (target === OTHER_BUCKET_KEY) return color === OTHER_BUCKET_COLOR;
+        return key === target;
+      };
+      const dimmedByActive = activeReflex !== null && !matchesReflex(activeReflex);
+      const dimmedByHover =
+        activeReflex === null && hoveredReflex !== null && !matchesReflex(hoveredReflex);
+      const dimmed = dimmedByActive || dimmedByHover;
+      const emphasized =
+        (activeReflex !== null && matchesReflex(activeReflex)) ||
+        (hoveredReflex !== null && matchesReflex(hoveredReflex));
+
+      const formatted = formatReadingByScheme(reading, charScheme, d.tones);
+      const ipa = formatReadingByScheme(reading, "ipa", d.tones);
+      const reflexDisplay = key === "" ? "∅" : key;
+      const valueExtra = [
+        ipa !== formatted ? `IPA ${ipa}` : null,
+        `H++ ${reading[0] || "—"}`,
+        reading[2] || reading[3] || reading[4]
+          ? `${reading[2] || "∅"}-${reading[3] || "∅"}-${reading[4] || "∅"} · T${reading[5] || "—"}`
+          : null,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+
+      return {
+        ...base,
+        color: dimmed ? "#B8B0A2" : color,
+        radius:
+          (d.is_historical ? 4.8 : 5.1) +
+          (emphasized && !dimmed ? 1.8 : 0) -
+          (charScope === "all" ? 0.35 : 0),
+        opacity: dimmed ? 0.14 : 1,
+        tooltipBadge: `${d.is_historical ? pickLang(lang, "歷史 · ", "Historical · ") : ""}${slotLabel} ${reflexDisplay}`,
+        tooltipValue: formatted,
+        tooltipExtra: valueExtra,
+        categoryKey: key,
+        isHighlighted: emphasized && !dimmed,
+      };
+    });
+
+    return { points };
+  }, [
+    data,
+    mode,
+    charScope,
+    charIncludeHistorical,
+    charEntryState,
+    selectedChar,
+    charSlot,
+    charScheme,
+    activeReflex,
+    hoveredReflex,
+    lang,
+  ]);
+
+  /* --------------------------- Mode 2 layers -------------------------- */
+  const isoMapLayer = useMemo<IsoMapLayerData>(() => {
+    if (!data || mode !== "isogloss") return { points: NO_POINTS, polygons: NO_POLYGONS };
+    const { dialects, mcFeatures, mcValues } = data;
+    const feature =
+      mcFeatures.find((f) => f.id === isoFeatureId) ?? mcFeatures[0] ?? null;
+    if (!feature) return { points: NO_POINTS, polygons: NO_POLYGONS };
+    const featureValues = mcValues[feature.id] ?? {};
+    const codeIndex = new Map<string, number>();
+    feature.codes.forEach((code, i) => codeIndex.set(code.code, i));
+    const colorForCode = (code: string): string => {
+      const idx = codeIndex.get(code);
+      return CATEGORICAL_PALETTE[(idx !== undefined && idx >= 0 ? idx : 9) % CATEGORICAL_PALETTE.length];
+    };
+    const domainLabel = t(lang).domains[feature.domain];
+    const points: MapPointDatum[] = [];
+    const coordsByState = new Map<string, Array<[number, number]>>();
+
+    for (const d of dialects) {
+      if (d.is_historical) continue;
+      const val = featureValues[d.slug];
+      if (!val) {
+        points.push({
+          slug: d.slug,
+          lat: d.lat,
+          lon: d.lon,
+          color: "#C8BFB0",
+          radius: 3.1,
+          opacity: isoActiveState || isoHoveredState ? 0.14 : 0.5,
+          tooltipTitle: d.name_trad,
+          tooltipSubtitle: `${subgroupText(lang, d)} · ${d.location}`,
+          tooltipBadge: pickLang(lang, "未收錄此特徵", "Feature not recorded"),
+          categoryKey: "__missing__",
+        });
+        continue;
+      }
+      const [code, reflex, support, total, ratio, secondary] = val;
+      const matchesActive = isoActiveState === null || isoActiveState === code;
+      const matchesHover = isoHoveredState === null || isoHoveredState === code;
+      const dimmed =
+        !matchesActive ||
+        (isoActiveState === null && isoHoveredState !== null && !matchesHover);
+      const emphasized =
+        (isoActiveState !== null && matchesActive) ||
+        (isoHoveredState !== null && matchesHover);
+      const color = colorForCode(code);
+      const stateLabel = isoStateLabel(feature, code, lang);
+
+      const details = [
+        `${pickLang(lang, "支持", "support")} ${support}/${total}`,
+        `${(ratio * 100).toFixed(0)}%`,
+        secondary ? `${pickLang(lang, "次讀", "secondary")} ${secondary}` : null,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+
+      points.push({
+        slug: d.slug,
+        lat: d.lat,
+        lon: d.lon,
+        color: dimmed ? "#B8B0A2" : color,
+        radius: (emphasized ? 6.4 : 4.25) - (dimmed ? 0.8 : 0),
+        opacity: dimmed ? 0.15 : 0.96,
+        tooltipTitle: d.name_trad,
+        tooltipSubtitle: `${subgroupText(lang, d)} · ${d.location}`,
+        tooltipBadge: `${domainLabel} · ${stateLabel}`,
+        tooltipValue: reflex || "—",
+        tooltipExtra: details,
+        categoryKey: code,
+        isHighlighted: emphasized && !dimmed,
+      });
+
+      if (!dimmed) {
+        let arr = coordsByState.get(code);
+        if (!arr) {
+          arr = [];
+          coordsByState.set(code, arr);
+        }
+        arr.push([d.lon, d.lat]);
+      }
+    }
+
+    const polygons: MapPolygonDatum[] = [];
+    if (isoShowHull) {
+      for (const [code, coords] of coordsByState) {
+        if (coords.length < 3) continue;
+        const ring = computeConvexHull(coords);
+        if (ring.length < 4) continue;
+        const color = colorForCode(code);
+        polygons.push({
+          id: `hull-${feature.id}-${code}`,
+          coordinates: ring,
+          fillColor: color,
+          strokeColor: color,
+          label: `${feature.name} · ${isoStateLabel(feature, code, lang)}`,
+        });
+      }
+    }
+
+    return { points, polygons };
+  }, [data, mode, isoFeatureId, isoActiveState, isoHoveredState, isoShowHull, lang]);
+
+  /* --------------------------- Mode 3 layers -------------------------- */
+  const phyMapLayer = useMemo<PhyMapLayerData>(() => {
+    if (!data || mode !== "phylogeny") return { points: NO_POINTS, arcs: NO_ARCS };
+    const { dialects, distances, islands } = data;
+    const modern = dialects.filter((d) => !d.is_historical);
+
+    if (phySubMode === "affinity") {
+      const focal = dialectBySlug.get(focalSlug) ?? null;
+      const focalValid =
+        focal !== null && !focal.is_historical && distances.slugs.includes(focal.slug);
+
+      if (!focal || !focalValid) {
+        const points: MapPointDatum[] = modern.map((d) => ({
+          slug: d.slug,
+          lat: d.lat,
+          lon: d.lon,
+          color: subgroupColor(d),
+          radius: 4,
+          opacity: 0.78,
+          tooltipTitle: d.name_trad,
+          tooltipSubtitle: `${subgroupText(lang, d)} · ${d.location}`,
+          categoryKey: d.subgroup_short,
+        }));
+        return { points, arcs: NO_ARCS };
+      }
+
+      const withDistances: Array<{ dialect: DialectRecord; dist: number }> = [];
+      for (const d of modern) {
+        if (d.slug === focal.slug) continue;
+        const dist = getPairwiseDistance(distances, focal.slug, d.slug, phyMetric);
+        if (dist !== null) withDistances.push({ dialect: d, dist });
+      }
+      withDistances.sort(
+        (a, b) => a.dist - b.dist || a.dialect.name_trad.localeCompare(b.dialect.name_trad)
+      );
+      const top = withDistances.slice(0, phyTopK);
+      const rampMax = top.length > 0 && top[top.length - 1].dist > 0 ? top[top.length - 1].dist : 1;
+      const rankBySlug = new Map<string, { rank: number; dist: number }>();
+      top.forEach((item, idx) => rankBySlug.set(item.dialect.slug, { rank: idx + 1, dist: item.dist }));
+      const distBySlug = new Map<string, number>();
+      for (const item of withDistances) distBySlug.set(item.dialect.slug, item.dist);
+
+      const focalDelta =
+        phyMetric === "clad" ? focal.delta_clad : focal.delta_phon;
+      const points: MapPointDatum[] = modern.map((d) => {
+        const baseSubtitle = `${subgroupText(lang, d)} · ${d.location}`;
+        if (d.slug === focal.slug) {
+          return {
+            slug: d.slug,
+            lat: d.lat,
+            lon: d.lon,
+            color: "#B83B28",
+            radius: 8.8,
+            opacity: 1,
+            strokeColor: "#FBF9F4",
+            strokeWidth: 2.4,
+            tooltipTitle: d.name_trad,
+            tooltipSubtitle: `${subgroupText(lang, d)} · ${pickLang(lang, "親緣焦點方言", "Focal variety")}`,
+            tooltipBadge: pickLang(lang, "焦距中心", "Focal centre"),
+            tooltipValue: focalDelta !== null ? `δ ${focalDelta.toFixed(4)}` : "δ —",
+            tooltipExtra: d.location,
+            categoryKey: "focal",
+            isHighlighted: true,
+          };
+        }
+        const rankInfo = rankBySlug.get(d.slug);
+        const dist = distBySlug.get(d.slug);
+        if (rankInfo) {
+          const color = interpolateDistanceColor(rankInfo.dist, 0, rampMax);
+          const rankFrac = top.length > 1 ? (rankInfo.rank - 1) / (top.length - 1) : 0;
+          return {
+            slug: d.slug,
+            lat: d.lat,
+            lon: d.lon,
+            color,
+            radius: 6.6 - rankFrac * 1.8,
+            opacity: 0.98,
+            tooltipTitle: d.name_trad,
+            tooltipSubtitle: baseSubtitle,
+            tooltipBadge: `Top ${rankInfo.rank} · ${pickLang(lang, "最近親緣", "nearest kin")}`,
+            tooltipValue: `d = ${rankInfo.dist.toFixed(4)}`,
+            tooltipExtra: `${pickLang(lang, "與", "to")} ${focal.name_trad} · ${subgroupText(lang, d)}`,
+            categoryKey: "affinity-top",
+            isHighlighted: true,
+          };
+        }
+        return {
+          slug: d.slug,
+          lat: d.lat,
+          lon: d.lon,
+          color: subgroupColor(d),
+          radius: 3.4,
+          opacity: 0.46,
+          tooltipTitle: d.name_trad,
+          tooltipSubtitle: baseSubtitle,
+          tooltipBadge: subgroupText(lang, d),
+          tooltipValue:
+            dist !== undefined ? `d = ${dist.toFixed(4)}` : undefined,
+          tooltipExtra: d.location,
+          categoryKey: d.subgroup_short,
+        };
+      });
+
+      const arcs: MapArcDatum[] = top.map((item, idx) => {
+        const rankFrac = top.length > 1 ? idx / (top.length - 1) : 0;
+        return {
+          id: `aff-${focal.slug}-${item.dialect.slug}`,
+          from: [focal.lon, focal.lat],
+          to: [item.dialect.lon, item.dialect.lat],
+          color: interpolateDistanceColor(item.dist, 0, rampMax),
+          width: 2.7 - rankFrac * 1.15,
+          opacity: 0.86 - rankFrac * 0.28,
+          label: `${focal.name_trad} → ${item.dialect.name_trad} · ${item.dist.toFixed(4)}`,
+        };
+      });
+
+      return { points, arcs };
+    }
+
+    /* ------------------- Sub-mode B: migration islands ------------------ */
+    const filtered = islands.attributions.filter((a) => {
+      if (islandStrictOnly && !a.is_strict_island) return false;
+      if (islandRegion && a.migration_region !== islandRegion) return false;
+      return true;
+    });
+    const homelandByKey = new Map(islands.homelands.map((h) => [h.key, h]));
+    const top1Counts = new Map<string, number>();
+    for (const a of filtered) {
+      top1Counts.set(a.top1_homeland, (top1Counts.get(a.top1_homeland) ?? 0) + 1);
+    }
+
+    const points: MapPointDatum[] = filtered.map((a) => {
+      const homeland = homelandByKey.get(a.top1_homeland);
+      const color = homeland?.color ?? "#6C737E";
+      const homelandName =
+        lang === "en"
+          ? homeland?.name_en ?? a.top1_homeland
+          : homeland?.name_zh ?? a.top1_homeland;
+      const regionName =
+        lang === "en"
+          ? a.migration_region.replace(/_/g, " ")
+          : t("zh").migrationRegions[a.migration_region] ?? a.migration_region;
+      const dispFrac = clampNumber(a.displacement_km / 2600, 0, 1);
+      const radius = 5.1 + dispFrac * 2.4 + (a.is_strict_island ? 0.5 : 0);
+      return {
+        slug: a.slug,
+        lat: a.lat,
+        lon: a.lon,
+        color,
+        radius,
+        opacity: islandStrictOnly ? 0.98 : a.is_strict_island ? 0.95 : 0.62,
+        tooltipTitle: a.name_trad,
+        tooltipSubtitle: `${regionName} · ${a.location}`,
+        tooltipBadge: `${homelandName} ${(a.top1_weight * 100).toFixed(0)}%`,
+        tooltipValue: `距 ${Math.round(a.displacement_km).toLocaleString("en-US")} km`,
+        tooltipExtra: `${pickLang(lang, "保留", "retention")} ${(a.founder_retention * 100).toFixed(0)}% · ${pickLang(lang, "官話", "Mand.")} ${(a.contact_mandarin * 100).toFixed(0)}% · ${pickLang(lang, "粵", "Yue")} ${(a.contact_yue * 100).toFixed(0)}% · ${pickLang(lang, "閩", "Min")} ${(a.contact_min * 100).toFixed(0)}%`,
+        categoryKey: a.top1_homeland,
+        isHighlighted: a.is_strict_island,
+      };
+    });
+
+    const homelandPoints: MapPointDatum[] = islands.homelands.map((h) => ({
+      slug: `homeland:${h.key}`,
+      lat: h.lat,
+      lon: h.lon,
+      color: h.color,
+      radius: 8.2,
+      opacity: 1,
+      strokeColor: "#FBF9F4",
+      strokeWidth: 2.2,
+      tooltipTitle: lang === "en" ? `${h.name_en} (${h.name_zh})` : `${h.name_zh}（${h.name_en}）`,
+      tooltipSubtitle: pickLang(lang, "祖源地質心 · Homeland centroid", "Ancestral homeland centroid"),
+      tooltipBadge: pickLang(lang, "七原鄉之一", "One of 7 homelands"),
+      tooltipValue: `${top1Counts.get(h.key) ?? 0} ${pickLang(lang, "點第一祖源", "top-1 attributions")}`,
+      tooltipExtra: `${h.lat.toFixed(2)}°N, ${h.lon.toFixed(2)}°E`,
+      categoryKey: "homeland",
+      isHighlighted: true,
+    }));
+
+    const arcs: MapArcDatum[] = [];
+    if (showMigrationArcs) {
+      for (const a of filtered) {
+        const homeland = homelandByKey.get(a.top1_homeland);
+        const color = homeland?.color ?? "#6C737E";
+        const dispFrac = clampNumber(a.displacement_km / 2600, 0, 1);
+        arcs.push({
+          id: `mig-${a.slug}`,
+          from: [a.homeland_lon, a.homeland_lat],
+          to: [a.lon, a.lat],
+          color,
+          width: 1.25 + dispFrac * 0.85,
+          opacity: 0.42 + a.top1_weight * 0.35,
+          label: `${homeland ? (lang === "en" ? homeland.name_en : homeland.name_zh) : a.top1_homeland} → ${a.name_trad}`,
+        });
+      }
+    }
+
+    return { points: [...points, ...homelandPoints], arcs };
+  }, [
+    data,
+    mode,
+    phySubMode,
+    focalSlug,
+    phyMetric,
+    phyTopK,
+    islandStrictOnly,
+    islandRegion,
+    showMigrationArcs,
+    dialectBySlug,
+    lang,
+  ]);
+
+  /* --------------------------- Mode 5 layers -------------------------- */
+  const surpMapLayer = useMemo<MapPointDatum[]>(() => {
+    if (!data || mode !== "surprisal") return NO_POINTS;
+    const { dialects, surprisal } = data;
+    const modern = dialects.filter((d) => !d.is_historical);
+
+    const activeSubstratum =
+      activeSubstratumRank === null
+        ? null
+        : surprisal.substratum.find((r) => r.rank === activeSubstratumRank) ?? null;
+    const sharingSlugs = activeSubstratum
+      ? new Set(activeSubstratum.dialect_slugs)
+      : null;
+
+    interface QuantumAgg {
+      count: number;
+      maxMc: number;
+      maxPeer: number;
+      quadrantCounts: Map<string, number>;
+    }
+    const auditAgg = new Map<string, QuantumAgg>();
+    if (surpTab === "scatter") {
+      for (const row of surprisal.top500) {
+        const qKey = resolveQuadrantKey(row.quadrant);
+        if (activeQuadrant !== null && qKey !== activeQuadrant) continue;
+        let agg = auditAgg.get(row.dialect_slug);
+        if (!agg) {
+          agg = { count: 0, maxMc: 0, maxPeer: 0, quadrantCounts: new Map() };
+          auditAgg.set(row.dialect_slug, agg);
+        }
+        agg.count += 1;
+        agg.maxMc = Math.max(agg.maxMc, row.surp_mc);
+        agg.maxPeer = Math.max(agg.maxPeer, row.surp_peer);
+        agg.quadrantCounts.set(qKey, (agg.quadrantCounts.get(qKey) ?? 0) + 1);
+      }
+    }
+
+    const dominantQuadrant = (agg: QuantumAgg): string => {
+      let best = "NORMAL";
+      let bestCount = -1;
+      for (const key of ["Q1_BUG", "Q2_SUBSTRATUM", "Q3_CONVERGENT"]) {
+        const c = agg.quadrantCounts.get(key) ?? 0;
+        if (c > bestCount) {
+          best = key;
+          bestCount = c;
+        }
+      }
+      return best;
+    };
+
+    return modern.map((d) => {
+      const base = {
+        slug: d.slug,
+        lat: d.lat,
+        lon: d.lon,
+        tooltipTitle: d.name_trad,
+        tooltipSubtitle: `${subgroupText(lang, d)} · ${d.location}`,
+      };
+
+      if (surpTab === "q2") {
+        const count = surprisal.dialect_substratum_counts[d.slug] ?? 0;
+        if (activeSubstratum && sharingSlugs) {
+          if (sharingSlugs.has(d.slug)) {
+            return {
+              ...base,
+              color: "#2A7B68",
+              radius: 6.2,
+              opacity: 1,
+              tooltipBadge: `Q2 · #${String(activeSubstratum.rank).padStart(2, "0")}`,
+              tooltipValue: activeSubstratum.example_ipa,
+              tooltipExtra: `${activeSubstratum.char} · ${activeSubstratum.mc_pos} · ${activeSubstratum.n_dialects} ${pickLang(lang, "點共享", "sharing dialects")}`,
+              categoryKey: "q2-sharing",
+              isHighlighted: true,
+            };
+          }
+          return {
+            ...base,
+            color: "#C8BFB0",
+            radius: 2.7,
+            opacity: 0.38,
+            tooltipBadge:
+              count > 0
+                ? `${count} ${pickLang(lang, "項底層共享", "substratum candidates")}`
+                : pickLang(lang, "未共享此候選", "Not sharing this candidate"),
+            tooltipExtra: d.location,
+            categoryKey: "muted",
+          };
+        }
+        return {
+          ...base,
+          color: subgroupColor(d),
+          radius: 4.0,
+          opacity: 0.84,
+          tooltipBadge:
+            count > 0
+              ? `${count} ${pickLang(lang, "項底層共享", "substratum candidates")}`
+              : pickLang(lang, "底層掃描", "Substratum scan"),
+          tooltipExtra: d.location,
+          categoryKey: d.subgroup_short,
+        };
+      }
+
+      if (surpTab === "q1") {
+        const count = surprisal.dialect_qa_counts[d.slug] ?? 0;
+        if (count > 0) {
+          return {
+            ...base,
+            color: "#B83B28",
+            radius: 4.3 + Math.min(3.2, count * 0.55),
+            opacity: 0.94,
+            tooltipBadge: `${count} ${pickLang(lang, "項上游勘誤", "upstream anomalies")}`,
+            tooltipValue: `${count}`,
+            tooltipExtra: `${subgroupText(lang, d)} · ${d.location}`,
+            categoryKey: "qa",
+            isHighlighted: count >= 4,
+          };
+        }
+        return {
+          ...base,
+          color: "#B8B0A2",
+          radius: 2.9,
+          opacity: 0.42,
+          tooltipBadge: pickLang(lang, "無勘誤紀錄", "No recorded anomalies"),
+          tooltipExtra: d.location,
+          categoryKey: "muted",
+        };
+      }
+
+      // Scatter tab
+      const agg = auditAgg.get(d.slug);
+      if (agg) {
+        const qKey = activeQuadrant ?? dominantQuadrant(agg);
+        const color = QUADRANT_COLORS[qKey] ?? QUADRANT_COLORS.NORMAL;
+        const meta = qKey in QUADRANT_META ? QUADRANT_META[qKey as QuadrantKey] : null;
+        const badge = meta
+          ? lang === "en"
+            ? meta.shortEn
+            : meta.shortZh
+          : activeQuadrant
+            ? activeQuadrant
+            : pickLang(lang, "四象限審計", "Quadrant audit");
+        return {
+          ...base,
+          color,
+          radius: 4.3 + Math.min(4.2, agg.count * 0.75),
+          opacity: 0.94,
+          tooltipBadge: badge,
+          tooltipValue: `${agg.count}`,
+          tooltipExtra: `${pickLang(lang, "最高", "max")} MC ${agg.maxMc.toFixed(1)} · Peer ${agg.maxPeer.toFixed(1)} bits · ${d.location}`,
+          categoryKey: qKey,
+          isHighlighted: true,
+        };
+      }
+      return {
+        ...base,
+        color: "#C8BFB0",
+        radius: 2.7,
+        opacity: activeQuadrant !== null ? 0.2 : 0.34,
+        tooltipBadge: activeQuadrant
+          ? pickLang(lang, "此象限無審計讀音", "No audited reading in this quadrant")
+          : pickLang(lang, "無 Top-500 審計讀音", "No top-500 audited reading"),
+        tooltipExtra: d.location,
+        categoryKey: "muted",
+      };
+    });
+  }, [data, mode, surpTab, activeSubstratumRank, activeQuadrant, lang]);
+
+  /* --------------------------- Handlers ------------------------------- */
+  const handleSelectChar = useCallback((char: string, defaultSlot?: CharSlot): void => {
+    setSelectedChar(char);
+    if (defaultSlot) setCharSlot(defaultSlot);
+    setActiveReflex(null);
+    setHoveredReflex(null);
+  }, []);
+
+  const handleTogglePin = useCallback((slug: string): void => {
+    setPinnedSlugs((prev) => {
+      if (prev.includes(slug)) return prev.filter((s) => s !== slug);
+      if (prev.length >= 4) return prev;
+      return [...prev, slug];
+    });
+  }, []);
+
+  const handleSelectDialect = useCallback(
+    (slug: string): void => {
+      if (!dialectBySlug.has(slug)) return;
+      setSelectedSlug(slug);
+      if (mode === "phylogeny" && phySubMode === "affinity") {
+        const d = dialectBySlug.get(slug);
+        if (d && !d.is_historical) setFocalSlug(slug);
+      }
+    },
+    [dialectBySlug, mode, phySubMode]
+  );
+
+  const handleSelectInspectorDialect = useCallback(
+    (slug: string): void => {
+      setSelectedSlug(slug);
+      const d = dialectBySlug.get(slug);
+      if (d) flyTo(d.lon, d.lat, 6.8);
+    },
+    [dialectBySlug, flyTo]
+  );
+
+  const handleModeChange = useCallback((nextMode: AtlasMode): void => {
+    setMode(nextMode);
+    setHoveredSlug(null);
+    setComparatorOpen(false);
+  }, []);
+
+  const handleFocusPhylogeny = useCallback(
+    (slug: string): void => {
+      const d = dialectBySlug.get(slug);
+      setPhySubMode("affinity");
+      if (d && !d.is_historical) setFocalSlug(slug);
+      setComparatorOpen(false);
+      setMode("phylogeny");
+    },
+    [dialectBySlug]
+  );
+
+  const handleToggleComparator = useCallback((): void => {
+    setComparatorOpen((prev) => {
+      const next = !prev;
+      if (next) setSelectedSlug(null);
+      return next;
+    });
+  }, []);
+
+  const handleExportPng = useCallback((): void => {
+    const handle = mapRefHandle.current;
+    if (!handle) return;
+    const ui = t(lang);
+    let title: string;
+    if (mode === "char") {
+      title = `HakkaAtlas · ${selectedChar} · ${ui.modes.char.label}`;
+    } else if (mode === "diachrony") {
+      title = pickLang(lang, "HakkaAtlas · 百年演變 1860–2024", "HakkaAtlas · Diachrony 1860–2024");
+    } else if (mode === "phylogeny") {
+      title = `HakkaAtlas · ${ui.modes.phylogeny.label}`;
+    } else {
+      title = `HakkaAtlas · ${ui.modes[mode].label}`;
+    }
+    setExporting(true);
+    try {
+      handle.exportPng(title);
+    } finally {
+      window.setTimeout(() => setExporting(false), 1000);
+    }
+  }, [mode, lang, selectedChar]);
+
+  const handleIsoFeatureSelect = useCallback((id: string): void => {
+    setIsoFeatureId(id);
+    setIsoActiveState(null);
+    setIsoHoveredState(null);
+  }, []);
+
+  const handlePhySubModeChange = useCallback(
+    (nextSub: PhylogenySubMode): void => {
+      setPhySubMode(nextSub);
+      setHoveredSlug(null);
+      if (nextSub === "islands") {
+        const preset = REGION_PRESET_BY_KEY.islands;
+        flyTo(preset.lon, preset.lat, preset.zoom);
+      } else {
+        const focal = dialectBySlug.get(focalSlug);
+        if (focal && !focal.is_historical) flyTo(focal.lon, focal.lat, 5.6);
+        else flyTo(115.6, 24.4, 5.6);
+      }
+    },
+    [dialectBySlug, focalSlug, flyTo]
+  );
+
+  const handlePhyTopKChange = useCallback((k: number): void => {
+    setPhyTopK(clampNumber(Math.round(k), 3, 15));
+  }, []);
+
+  /* --------------------------- Early returns -------------------------- */
+  if (loadError) {
+    return <LoadErrorView lang={lang} message={loadError} />;
+  }
+  if (!data) {
+    return <ArchivalLoadingSkeleton lang={lang} />;
+  }
+
+  const ui = t(lang);
+  const isMapMode = mode !== "diachrony";
+  const mapPoints = isMapMode
+    ? mode === "char"
+      ? charMapLayer.points
+      : mode === "isogloss"
+        ? isoMapLayer.points
+        : mode === "phylogeny"
+          ? phyMapLayer.points
+          : surpMapLayer
+    : NO_POINTS;
+  const mapArcs = mode === "phylogeny" ? phyMapLayer.arcs : NO_ARCS;
+  const mapPolygons = mode === "isogloss" ? isoMapLayer.polygons : NO_POLYGONS;
+  const charEntryForPanel =
+    charEntryState && charEntryState.char === selectedChar
+      ? charEntryState.entry
+      : undefined;
+
+  const railWidthClass = mode === "surprisal" ? "w-[390px]" : "w-[348px]";
+
+  return (
+    <div className="flex h-screen w-screen flex-col overflow-hidden bg-paper text-ink">
+      <TopBar
+        mode={mode}
+        onModeChange={handleModeChange}
+        lang={lang}
+        onLangChange={setLang}
+        basemap={basemap}
+        onBasemapChange={setBasemap}
+        pinnedSlugs={pinnedSlugs}
+        comparatorOpen={comparatorOpen}
+        onToggleComparator={handleToggleComparator}
+        onExportPng={handleExportPng}
+        exporting={exporting}
+      />
+
+      {mode === "diachrony" ? (
+        <div className="relative min-h-0 flex-1 overflow-hidden">
+          <DiachronyView
+            diachrony={data.diachrony}
+            dialects={data.dialects}
+            lang={lang}
+            basemap={basemap}
+            mapRefHandle={mapRefHandle}
+          />
+          <ComparatorDrawer
+            open={comparatorOpen}
+            pinnedSlugs={pinnedSlugs}
+            dialects={data.dialects}
+            distances={data.distances}
+            mcFeatures={data.mcFeatures}
+            mcValues={data.mcValues}
+            lang={lang}
+            onTogglePin={handleTogglePin}
+            onClose={() => setComparatorOpen(false)}
+            onSelectDialect={handleSelectInspectorDialect}
+          />
+        </div>
+      ) : (
+        <main className="relative min-h-0 flex-1 overflow-hidden" aria-label={ui.modes[mode].label}>
+          {/* Full-bleed cartographic canvas */}
+          <div className="absolute inset-0">
+            <AtlasMap
+              points={mapPoints}
+              arcs={mapArcs}
+              polygons={mapPolygons}
+              selectedSlug={selectedSlug}
+              hoveredSlug={hoveredSlug}
+              pinnedSlugs={pinnedSlugs}
+              basemap={basemap}
+              showCoreLabels={mode === "char" || mode === "isogloss" ? showCoreLabels : false}
+              lang={lang}
+              flyToTarget={flyToTarget}
+              onSelectDialect={handleSelectDialect}
+              onHoverDialect={setHoveredSlug}
+              mapRefHandle={mapRefHandle}
+              leftOffsetPx={leftRailOpen ? (mode === "surprisal" ? 402 : 360) : 0}
+              rightOffsetPx={selectedDialect ? 400 : 0}
+              hideCameraBar={comparatorOpen}
+            />
+          </div>
+
+          {/* Collapsible floating left rail */}
+          {leftRailOpen ? (
+            <aside
+              className={[
+                "atlas-panel animate-atlas-slide-left absolute bottom-3 left-3 top-3 z-20 flex max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-2xl",
+                railWidthClass,
+              ].join(" ")}
+              aria-label={pickLang(lang, "控制面板", "Control panel")}
+            >
+              <button
+                type="button"
+                onClick={() => setLeftRailOpen(false)}
+                title={pickLang(lang, "收起側欄，檢視全幅地圖", "Collapse panel to view the full map")}
+                aria-label={pickLang(lang, "收起側欄", "Collapse panel")}
+                className="absolute right-2 top-2 z-30 grid h-7 w-7 place-items-center rounded-lg border border-paper-border bg-paper-elevated/90 text-ink-muted shadow-atlasSm transition hover:border-paper-borderStrong hover:text-ink"
+              >
+                <PanelLeftClose size={14} strokeWidth={1.9} aria-hidden="true" />
+              </button>
+
+              <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                {mode === "char" && (
+                  <CharMapPanel
+                    lang={lang}
+                    dialects={data.dialects}
+                    charIndex={data.charIndex}
+                    selectedChar={selectedChar}
+                    onSelectChar={handleSelectChar}
+                    entry={charEntryForPanel}
+                    slot={charSlot}
+                    onSlotChange={setCharSlot}
+                    scheme={charScheme}
+                    onSchemeChange={setCharScheme}
+                    scope={charScope}
+                    onScopeChange={setCharScope}
+                    includeHistorical={charIncludeHistorical}
+                    onIncludeHistoricalChange={setCharIncludeHistorical}
+                    showCoreLabels={showCoreLabels}
+                    onShowCoreLabelsChange={setShowCoreLabels}
+                    activeReflex={activeReflex}
+                    onActiveReflexChange={setActiveReflex}
+                    hoveredReflex={hoveredReflex}
+                    onHoverReflex={setHoveredReflex}
+                  />
+                )}
+                {mode === "isogloss" && (
+                  <IsoglossPanel
+                    lang={lang}
+                    mcFeatures={data.mcFeatures}
+                    mcValues={data.mcValues}
+                    dialects={data.dialects}
+                    selectedFeatureId={isoFeatureId}
+                    onSelectFeature={handleIsoFeatureSelect}
+                    activeState={isoActiveState}
+                    onActiveStateChange={setIsoActiveState}
+                    hoveredState={isoHoveredState}
+                    onHoverState={setIsoHoveredState}
+                    showHull={isoShowHull}
+                    onShowHullChange={setIsoShowHull}
+                    showCoreLabels={showCoreLabels}
+                    onShowCoreLabelsChange={setShowCoreLabels}
+                  />
+                )}
+                {mode === "phylogeny" && (
+                  <PhylogenyPanel
+                    dialects={data.dialects}
+                    distances={data.distances}
+                    islands={data.islands}
+                    lang={lang}
+                    subMode={phySubMode}
+                    onSubModeChange={handlePhySubModeChange}
+                    focalSlug={focalSlug}
+                    onFocalSlugChange={setFocalSlug}
+                    metric={phyMetric}
+                    onMetricChange={setPhyMetric}
+                    topK={phyTopK}
+                    onTopKChange={handlePhyTopKChange}
+                    showMds={showMds}
+                    onShowMdsChange={setShowMds}
+                    strictOnly={islandStrictOnly}
+                    onStrictOnlyChange={setIslandStrictOnly}
+                    islandRegion={islandRegion}
+                    onIslandRegionChange={setIslandRegion}
+                    showMigrationArcs={showMigrationArcs}
+                    onShowMigrationArcsChange={setShowMigrationArcs}
+                    selectedSlug={selectedSlug}
+                    hoveredSlug={hoveredSlug}
+                    onSelectDialect={handleSelectInspectorDialect}
+                    onHoverDialect={setHoveredSlug}
+                    onFlyTo={flyTo}
+                  />
+                )}
+                {mode === "surprisal" && (
+                  <SurprisalPanel
+                    surprisal={data.surprisal}
+                    dialects={data.dialects}
+                    lang={lang}
+                    tab={surpTab}
+                    onTabChange={setSurpTab}
+                    activeSubstratumRank={activeSubstratumRank}
+                    onActiveSubstratumChange={setActiveSubstratumRank}
+                    activeQuadrant={activeQuadrant}
+                    onActiveQuadrantChange={setActiveQuadrant}
+                    selectedSlug={selectedSlug}
+                    onSelectDialect={handleSelectInspectorDialect}
+                    onFlyTo={flyTo}
+                  />
+                )}
+              </div>
+            </aside>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setLeftRailOpen(true)}
+              title={pickLang(lang, "展開控制面板", "Open control panel")}
+              className="atlas-panel absolute left-3 top-3 z-20 inline-flex h-9 items-center gap-2 rounded-full px-3 text-[12px] font-medium text-ink-secondary transition hover:text-ink"
+            >
+              <PanelLeftOpen size={15} strokeWidth={1.9} aria-hidden="true" />
+              <span className="font-serif text-[12.5px]">{ui.modes[mode].label}</span>
+            </button>
+          )}
+
+          {/* Right slide-over dialect Inspector */}
+          {selectedDialect && (
+            <DialectInspector
+              dialect={selectedDialect}
+              dialects={data.dialects}
+              islands={data.islands}
+              mcFeatures={data.mcFeatures}
+              mcValues={data.mcValues}
+              distances={data.distances}
+              pinnedSlugs={pinnedSlugs}
+              lang={lang}
+              onTogglePin={handleTogglePin}
+              onSelectDialect={handleSelectInspectorDialect}
+              onFocusPhylogeny={handleFocusPhylogeny}
+              onClose={() => setSelectedSlug(null)}
+            />
+          )}
+
+          {/* Bottom comparator drawer */}
+          <ComparatorDrawer
+            open={comparatorOpen}
+            pinnedSlugs={pinnedSlugs}
+            dialects={data.dialects}
+            distances={data.distances}
+            mcFeatures={data.mcFeatures}
+            mcValues={data.mcValues}
+            lang={lang}
+            onTogglePin={handleTogglePin}
+            onClose={() => setComparatorOpen(false)}
+            onSelectDialect={handleSelectInspectorDialect}
+          />
+        </main>
+      )}
+    </div>
+  );
+}
+
+export default App;

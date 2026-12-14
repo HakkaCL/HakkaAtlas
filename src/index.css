@@ -1,0 +1,357 @@
+@import "maplibre-gl/dist/maplibre-gl.css";
+
+/*
+ * Rare-glyph fallback (CJK Extension B, U+2028E "𠊎" — the Hakka first-person
+ * etymon) for environments whose webfonts omit Extension B. Tiny 1-glyph
+ * subset of HanaMinB (c) 2013 GlyphWiki Project, dual-licensed under the
+ * Hanazono Font License and SIL OFL 1.1; renamed here per OFL RFN terms.
+ */
+@font-face {
+  font-family: "HakkaAtlasExtB";
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url("data:font/woff2;base64,d09GMgABAAAAAAKkAA4AAAAABOAAAAJQAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGhYGVgAwEQwKggSBfwE2AiQDBgsGAAQgBYJqByAXJBgGG9oDQK4GbGM60kUIIbCVrr0zVzAkhri6mr7+7WE8PD/27tz330Qliie1tKGe8JRgEQmJJo3oibpSMGmTiXH55sA3PDJuoSEtRLTdIlTSkkOF+p+52S4x474rIJ6ILi+/IgoU3P+6pT1qohawc/yjJrwW2B7chDsJFWCCiUTHCbbxRbrqjR8R3aj2zyVrApWAQBJCJPEPlPQ0hccxHl9NBklSXCbCcsTOrd1ie0uFxf9Fpe55gQAkZDQCK0djd6ITAGRKj5yrWFJWHQPWa7LhKh4CMuzOLZ1DQztUVio1RmFTKRAfdGjRNjuUBTlddTINl3qDCRHjDUkxvY/JBG9hozwqYo1KAaBPxqFUVLfvEBITFWU/bC4ELicEDe3iQ/7f16eaXrLw2qnnUzPyBfHKkOPgyvPTi9NU0qYod/jq50Ru7+VBpz4J/Xhz+uBE8zvQqUBcvB26Pv76+tzNnP4/1MW+wHB5v3x9bFIRtZPtNYtDv0M/OW86BwSC/Sfqs2tm/yOEGQD7nzdzWu3o+FE2VxX2UCqBYBrHWaXJe+89ApyJTD82IFJ6bRAAAVMlLgCLXIYLALc81CrkSbXbecG2zTzrdZMXGfFUFqufdVrWVreqrYWmYQuN16wti3qy+mb0SdDw9KxatchASqpb52/cv2BZlxSfT928urC+eQ4JbV1rZtUt81gwb5VHc72NRkFChsaApqFuRVtncb6W0xLvkA9XkJHRd+qiDa0gU0oZvUsV43tk10bOWT0NNRUtPjBwzBg0oxbIkV/F4lEAIT4pBQAAAA==") format("woff2");
+  unicode-range: U+2028E;
+}
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ------------------------------------------------------------------ */
+/*  Base paper typography & warm-stone scrollbars                      */
+/* ------------------------------------------------------------------ */
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    @apply bg-paper font-sans text-ink antialiased;
+    overflow: hidden;
+    font-feature-settings: "cv11", "ss01";
+  }
+
+  /* Subtle thin warm-stone scrollbars (WebKit + Firefox) */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #cfc7b8 transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: #d5cec1;
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: #b8b0a1;
+  }
+
+  *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  ::selection {
+    background-color: #f7e5e1;
+    color: #9e2e1d;
+  }
+
+  :where(button, a, input, select, textarea, [role="button"]):focus-visible {
+    outline: 2px solid rgba(184, 59, 40, 0.45);
+    outline-offset: 2px;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/*  Reusable archival components                                       */
+/* ------------------------------------------------------------------ */
+
+@layer components {
+  /* Floating parchment glass card: bg rgba(251,249,244,0.94), 1px #DFD8CA */
+  .atlas-panel {
+    @apply border border-paper-border bg-paper-elevated/95 shadow-atlas backdrop-blur-md;
+    background-color: rgba(251, 249, 244, 0.94);
+  }
+
+  .atlas-input {
+    @apply w-full rounded-lg border border-paper-border bg-paper/80 px-2.5 py-1.5 text-[13px] leading-5 text-ink outline-none transition duration-150 placeholder:text-ink-muted/70 focus:border-seal/50 focus:bg-paper-elevated focus:ring-2 focus:ring-seal/10;
+  }
+
+  .atlas-btn-ghost {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-transparent px-2 py-1 text-[12px] font-medium text-ink-secondary transition duration-150 hover:border-paper-border hover:bg-paper-warm/70 hover:text-ink disabled:cursor-not-allowed disabled:opacity-45;
+  }
+
+  .atlas-chip-active {
+    @apply border-seal/45 bg-seal-soft/70 text-seal;
+  }
+
+  .atlas-eyebrow {
+    @apply text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-muted;
+  }
+
+  .atlas-scroll {
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .atlas-no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .atlas-no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .atlas-divider {
+    @apply h-px w-full bg-paper-border/80;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/*  MapLibre canvas & custom editorial overlays                        */
+/* ------------------------------------------------------------------ */
+
+.maplibregl-map {
+  font-family: "Inter", "Noto Sans TC", "PingFang TC", -apple-system, BlinkMacSystemFont,
+    sans-serif;
+  background-color: #dde6ec;
+}
+
+.maplibregl-canvas {
+  outline: none !important;
+}
+
+.atlas-map--modern .maplibregl-map {
+  background-color: #e9ede8;
+}
+
+.atlas-map--compact .maplibregl-map {
+  background-color: #cfe0eb;
+}
+
+/* Hide any residual default MapLibre control chrome (we render our own) */
+.maplibregl-ctrl-attrib,
+.maplibregl-ctrl-logo,
+.maplibregl-ctrl-bottom-right,
+.maplibregl-ctrl-bottom-left {
+  display: none !important;
+}
+
+/* Non-interactive geographic watermarks (provinces, seas, regions) */
+.atlas-watermark {
+  pointer-events: none;
+  user-select: none;
+  white-space: nowrap;
+  font-family: "Noto Serif TC", "Source Han Serif TC", "Songti TC", Georgia, serif;
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 1;
+  letter-spacing: 0.28em;
+  color: #4f5866;
+  opacity: 0.42;
+  text-shadow:
+    0 0 6px rgba(247, 244, 238, 0.9),
+    0 0 2px rgba(247, 244, 238, 0.85);
+  transition: opacity 0.25s ease;
+  will-change: transform;
+}
+
+.atlas-watermark--sea {
+  font-style: italic;
+  font-weight: 500;
+  letter-spacing: 0.34em;
+  color: #3d607d;
+  opacity: 0.5;
+}
+
+.atlas-watermark--en {
+  font-family: "Noto Serif TC", Georgia, "Times New Roman", serif;
+  font-weight: 500;
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.atlas-watermark--sea.atlas-watermark--en {
+  letter-spacing: 0.26em;
+}
+
+/* Modern basemap already carries its own place labels; hide duplicate watermarks. */
+.atlas-map--modern .atlas-watermark {
+  display: none;
+}
+
+/* Crisp core dialect landmark labels */
+.atlas-core-label {
+  pointer-events: none;
+  user-select: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  border-radius: 999px;
+  border: 1px solid rgba(223, 216, 202, 0.95);
+  background-color: rgba(251, 249, 244, 0.9);
+  padding: 2px 8px 2px 6px;
+  font-family: "Noto Serif TC", "Source Han Serif TC", Georgia, serif;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: 0.02em;
+  color: #1b2028;
+  box-shadow: 0 2px 8px rgba(27, 32, 40, 0.09);
+  backdrop-filter: blur(4px);
+  transition: opacity 0.18s ease;
+}
+
+.atlas-core-label::before {
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background-color: #b83b28;
+  box-shadow: 0 0 0 1.5px rgba(251, 249, 244, 0.95);
+  flex: none;
+}
+
+.atlas-core-label--en {
+  font-family: "Inter", "Noto Sans TC", sans-serif;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Motion                                                             */
+/* ------------------------------------------------------------------ */
+
+@keyframes atlas-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes atlas-slide-right {
+  from {
+    opacity: 0;
+    transform: translateX(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes atlas-slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes atlas-slide-left {
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes atlas-soft-pulse {
+  0%,
+  100% {
+    opacity: 0.5;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes atlas-skeleton-sheen {
+  0% {
+    background-position: -240px 0;
+  }
+  100% {
+    background-position: 240px 0;
+  }
+}
+
+.animate-atlas-fade {
+  animation: atlas-fade-in 0.22s ease-out both;
+}
+
+.animate-atlas-slide-right {
+  animation: atlas-slide-right 0.28s cubic-bezier(0.22, 0.8, 0.32, 1) both;
+}
+
+.animate-atlas-slide-up {
+  animation: atlas-slide-up 0.28s cubic-bezier(0.22, 0.8, 0.32, 1) both;
+}
+
+.animate-atlas-slide-left {
+  animation: atlas-slide-left 0.24s cubic-bezier(0.22, 0.8, 0.32, 1) both;
+}
+
+.animate-atlas-pulse {
+  animation: atlas-soft-pulse 1.8s ease-in-out infinite;
+}
+
+.atlas-skeleton {
+  background: linear-gradient(90deg, #efece4 0%, #f8f5ef 45%, #efece4 100%);
+  background-size: 240px 100%;
+  animation: atlas-skeleton-sheen 1.6s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-atlas-fade,
+  .animate-atlas-slide-right,
+  .animate-atlas-slide-up,
+  .animate-atlas-slide-left,
+  .animate-atlas-pulse,
+  .atlas-skeleton {
+    animation: none !important;
+  }
+}
+
+
+/* ------------------------------------------------------------------ */
+/*  Rare CJK Extension B fallback wiring                               */
+/* ------------------------------------------------------------------ */
+
+.font-serif {
+  font-family: "Noto Serif TC", "HakkaAtlasExtB", "Source Han Serif TC", "Songti TC",
+    Georgia, serif;
+}
