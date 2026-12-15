@@ -16,7 +16,9 @@ import type {
   DistancesFile,
   IslandsFile,
   MCFeatureSpec,
+  MCLookupFile,
   MCValuesFile,
+  SoundLookupFile,
   SurprisalFile,
 } from "../types/atlas";
 
@@ -44,6 +46,8 @@ let distancesPromise: Promise<DistancesFile> | null = null;
 let islandsPromise: Promise<IslandsFile> | null = null;
 let diachronyPromise: Promise<DiachronyFile> | null = null;
 let surprisalPromise: Promise<SurprisalFile> | null = null;
+let mcLookupPromise: Promise<MCLookupFile> | null = null;
+let soundLookupPromise: Promise<SoundLookupFile> | null = null;
 
 const shardPromises = new Map<string, Promise<Record<string, CharEntry>>>();
 
@@ -122,6 +126,18 @@ export async function lookupCharData(inputChar: string): Promise<CharLookupResul
 export function loadMCFeatures(): Promise<MCFeatureSpec[]> {
   if (!mcFeaturesPromise) mcFeaturesPromise = fetchJson<MCFeatureSpec[]>("mc_features.json");
   return mcFeaturesPromise;
+}
+
+/** Lazily loaded reverse-lookup index for 中古地位查字. */
+export function loadMCLookup(): Promise<MCLookupFile> {
+  if (!mcLookupPromise) mcLookupPromise = fetchJson<MCLookupFile>("mc_lookup.json");
+  return mcLookupPromise;
+}
+
+/** Lazily loaded single-dialect homophone index for 同音字查字. */
+export function loadSoundLookup(): Promise<SoundLookupFile> {
+  if (!soundLookupPromise) soundLookupPromise = fetchJson<SoundLookupFile>("sound_lookup.json");
+  return soundLookupPromise;
 }
 
 export function loadMCValues(): Promise<MCValuesFile> {

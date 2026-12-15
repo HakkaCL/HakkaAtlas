@@ -176,6 +176,7 @@ def main(argv: list[str] | None = None) -> int:
         "atlas_manifest.json", "dialects.json", "char_index.json",
         "mc_features.json", "mc_values.json", "distances.json",
         "islands.json", "diachrony.json", "surprisal.json",
+        "mc_lookup.json", "sound_lookup.json",
     ]
     for name in required_files:
         c.check((data_dir / name).is_file(), f"missing top-level file {name}")
@@ -188,7 +189,7 @@ def main(argv: list[str] | None = None) -> int:
         return c.report()
 
     all_json_files = sorted(data_dir.rglob("*.json"))
-    c.check(len(all_json_files) >= 9 + 128, "unexpected number of JSON files")
+    c.check(len(all_json_files) >= 11 + 128, "unexpected number of JSON files")
     path_hits: list[str] = []
     restricted_hits: list[str] = []
     machine_root_unix = "/" + "Users" + "/"
@@ -513,6 +514,90 @@ def main(argv: list[str] | None = None) -> int:
     c.check(total_readings == 706724, f"total readings = {total_readings}, expected 706724")
     c.check(len(seen_chars) == 17775, f"distinct characters = {len(seen_chars)}, expected 17775 from source")
     c.check(mc_chars == 14582, f"chars with MC summary = {mc_chars}, expected 14582")
+
+    # ------------------------------------------------------------------
+    # Reverse-lookup indexes (mc_lookup.json & sound_lookup.json)
+    # ------------------------------------------------------------------
+    c.section("lookup indexes")
+
+    mc_lookup = load_json(data_dir / "mc_lookup.json")
+    c.check(isinstance(mc_lookup, dict) and set(mc_lookup.keys()) == {"chars"},
+            "mc_lookup.json keys differ from contract")
+    mc_lookup_chars = mc_lookup.get("chars") if isinstance(mc_lookup, dict) else None
+    expected_mc_chars: dict[str, list[Any]] = {}
+    for ch in seen_chars:
+        shard_hex = chars_index[ch][0]
+        mc_list = shard_data[shard_hex][ch].get("mc") or []
+        if mc_list:
+            expected_mc_chars[ch] = mc_list
+    c.check(
+        isinstance(mc_lookup_chars, dict) and set(mc_lookup_chars) == set(expected_mc_chars),
+        "mc_lookup chars do not match shard MC positions",
+    )
+    mc_lookup_bad = 0
+    mc_lookup_total = 0
+    if isinstance(mc_lookup_chars, dict):
+        for ch, positions in mc_lookup_chars.items():
+            expected = expected_mc_chars.get(ch, [])
+            if not isinstance(positions, list) or len(positions) != len(expected):
+                mc_lookup_bad += 1
+                continue
+            for got, src in zip(positions, expected):
+                mc_lookup_total += 1
+                ok = isinstance(got, dict) and set(got.keys()) == MCPOS_KEYS | {"rhyme"}
+                if ok:
+                    ok = all(isinstance(got.get(k), str) for k in MCPOS_KEYS | {"rhyme"})
+                    ok = ok and all(got.get(k) == src.get(k) for k in MCPOS_KEYS)
+                    rhyme = got.get("rhyme", "")
+                    ok = ok and bool(rhyme) and rhyme in got.get("mc_pos", "")[:-1]
+                if not ok:
+                    mc_lookup_bad += 1
+    c.check(mc_lookup_bad == 0, f"{mc_lookup_bad} malformed mc_lookup positions")
+    c.check(mc_lookup_total == 17156, f"mc_lookup positions = {mc_lookup_total}, expected 17156")
+
+    sound_lookup = load_json(data_dir / "sound_lookup.json")
+    c.check(isinstance(sound_lookup, dict) and set(sound_lookup.keys()) == {"dialects"},
+            "sound_lookup.json keys differ from contract")
+    sound_dialects = sound_lookup.get("dialects") if isinstance(sound_lookup, dict) else None
+    c.check(
+        isinstance(sound_dialects, dict) and set(sound_dialects) == all_slugs,
+        "sound_lookup dialects do not match dialect slugs",
+    )
+    sound_groups = 0
+    sound_char_slots = 0
+    sound_bad = 0
+    if isinstance(sound_dialects, dict):
+        for groups in sound_dialects.values():
+            if not isinstance(groups, list):
+                sound_bad += 1
+                continue
+            for group in groups:
+                sound_groups += 1
+                if not (
+                    isinstance(group, list)
+                    and len(group) == 7
+                    and isinstance(group[0], str)
+                    and all(isinstance(x, str) and bool(x) for x in group[1:6])
+                    and isinstance(group[6], str) and bool(group[6])
+                ):
+                    sound_bad += 1
+                    continue
+                chars_here = group[6].split("|")
+                sound_char_slots += len(chars_here)
+                if len(chars_here) != len(set(chars_here)) or any(
+                    ch not in seen_chars for ch in chars_here
+                ):
+                    sound_bad += 1
+    c.check(sound_bad == 0, f"{sound_bad} malformed sound_lookup groups")
+    c.check(
+        sound_char_slots == 699723,
+        f"sound_lookup character slots = {sound_char_slots}, expected 699723",
+    )
+    c.notes.append(
+        f"lookups: {mc_lookup_total} MC positions, {sound_groups} syllable groups / "
+        f"{sound_char_slots} unique char-dialect readings"
+    )
+
     c.notes.append(
         f"manifest char_count_total={manifest.get('char_count_total')} (frozen contract); "
         f"actual indexed characters={len(seen_chars)}"
@@ -936,7 +1021,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  {rel:<28} {size:>12,}")
     print(f"  {'chars/*.json (128 files)':<28} {shard_total:>12,}")
     print(f"  {'TOTAL (' + str(len(files)) + ' files)':<28} {total_bytes:>12,}")
-    c.check(len(files) == 137, f"generated file count = {len(files)}, expected 137 (9 + 128)")
+    c.check(len(files) == 139, f"generated file count = {len(files)}, expected 139 (11 + 128)")
     c.check(total_bytes > 0, "total bytes must be positive")
     c.notes.append(f"total bundle: {len(files)} files, {total_bytes:,} bytes")
 

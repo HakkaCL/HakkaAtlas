@@ -129,6 +129,26 @@ export interface CharLookupResult {
   entry: CharEntry | null;
 }
 
+/** Reverse lookup of characters by Middle Chinese position. */
+export interface MCLookupPosition extends MCPosSummary {
+  rhyme: string;
+}
+
+export interface MCLookupFile {
+  chars: Record<string, MCLookupPosition[]>;
+}
+
+/**
+ * One homophone group for one dialect:
+ * [hpp, ipa, onset, rhyme, coda, tone, "字|字|…"].
+ * The last field is a pipe-joined character list (no Hanzi contains "|").
+ */
+export type SoundGroup = [string, string, string, string, string, string, string];
+
+export interface SoundLookupFile {
+  dialects: Record<string, SoundGroup[]>;
+}
+
 /* ------------------------------------------------------------------ */
 /*  2.5 mc_features.json                                               */
 /* ------------------------------------------------------------------ */

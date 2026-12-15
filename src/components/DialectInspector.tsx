@@ -9,6 +9,7 @@ import {
   Maximize2,
   Minimize2,
   Route,
+  Search,
   X,
 } from "lucide-react";
 import type {
@@ -68,6 +69,8 @@ export interface DialectInspectorProps {
   onClose: () => void;
   /** Mode 1 reading spotlight for the selected character in this dialect. */
   activeCharContext?: ActiveCharContext | null;
+  /** Open the single-dialect homophone lookup with this reading as its seed. */
+  onLookupHomophones?: (slug: string, reading: CompactReading) => void;
 }
 
 type InspectorTab = "overview" | "mc" | "biblio";
@@ -227,6 +230,7 @@ export function DialectInspector({
   onFocusPhylogeny,
   onClose,
   activeCharContext = null,
+  onLookupHomophones,
 }: DialectInspectorProps): JSX.Element | null {
   const ui = t(lang);
   const isMobile = useIsMobile();
@@ -662,6 +666,21 @@ export function DialectInspector({
                             <span className="text-ink-muted">{ctx.mcSummary}</span>
                           )}
                         </div>
+                      )}
+                      {onLookupHomophones && primary && (
+                        <button
+                          type="button"
+                          onClick={() => onLookupHomophones(dialect.slug, primary)}
+                          title={pickLang(
+                            lang,
+                            "在字音地圖中以此讀音查同音字",
+                            "Look up homophones for this reading",
+                          )}
+                          className="mt-1.5 inline-flex items-center gap-1 rounded-md border border-seal/25 bg-paper-elevated/85 px-1.5 py-0.5 text-[10px] font-medium text-seal transition-colors hover:border-seal/45 hover:bg-seal-soft/60"
+                        >
+                          <Search size={10} strokeWidth={2} aria-hidden="true" />
+                          {pickLang(lang, "查同音字", "Find homophones")}
+                        </button>
                       )}
                       {readings.length > 1 && (
                         <div className="mt-1.5 flex flex-wrap items-center gap-1">

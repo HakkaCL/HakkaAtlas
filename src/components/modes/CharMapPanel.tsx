@@ -22,6 +22,8 @@ import {
 } from "../../utils/colors";
 import type { CategoryLegendItem } from "../../utils/colors";
 import { lookupCharData } from "../../data/loader";
+import type { CharLookupMode, SoundLookupSeed } from "../../utils/charLookup";
+import { MCLookupSection, SoundLookupSection } from "./CharLookupSections";
 
 export interface CharMapPanelProps {
   lang: Lang;
@@ -50,6 +52,10 @@ export interface CharMapPanelProps {
   onHoverReflex?: (key: string | null) => void;
   /** Optional mobile callback invoked after a featured chip or search submit selects a character. */
   onMobileAutoClose?: () => void;
+  /** Request from the Dialect Inspector to open the homophone lookup seeded with a reading. */
+  soundLookupSeed?: SoundLookupSeed | null;
+  /** Called after the one-shot sound lookup seed has been applied. */
+  onSoundLookupSeedConsumed?: () => void;
 }
 
 const SLOT_OPTIONS: CharSlot[] = ["onset", "rhyme", "coda", "tone", "full"];
@@ -204,6 +210,8 @@ export function CharMapPanel({
   hoveredReflex: hoveredReflexProp,
   onHoverReflex,
   onMobileAutoClose,
+  soundLookupSeed,
+  onSoundLookupSeedConsumed,
 }: CharMapPanelProps): JSX.Element {
   const ui = t(lang);
 
@@ -258,6 +266,11 @@ export function CharMapPanel({
   /* ---------------------------------------------------------------- */
 
   const [query, setQuery] = useState<string>(selectedChar);
+  const [lookupMode, setLookupMode] = useState<CharLookupMode>("char");
+  const [appliedSoundSeed, setAppliedSoundSeed] = useState<SoundLookupSeed | null>(
+    soundLookupSeed ?? null,
+  );
+  const bodyRef = useRef<HTMLDivElement | null>(null);
   const resolvedInput = useMemo(() => {
     const first = Array.from(query.trim())[0] ?? "";
     if (!first) {
@@ -311,6 +324,17 @@ export function CharMapPanel({
       onMobileAutoClose?.();
     }
   };
+
+  useEffect(() => {
+    bodyRef.current?.scrollTo({ top: 0 });
+  }, [lookupMode]);
+
+  useEffect(() => {
+    if (!soundLookupSeed) return;
+    setAppliedSoundSeed(soundLookupSeed);
+    setLookupMode("sound");
+    onSoundLookupSeedConsumed?.();
+  }, [soundLookupSeed, onSoundLookupSeedConsumed]);
 
   /* ---------------------------------------------------------------- */
   /*  Char entry (prop or on-demand shard lookup)                     */
@@ -439,51 +463,104 @@ export function CharMapPanel({
           {ui.charMap.title}
         </h2>
 
-        <form onSubmit={handleSubmit} className="relative mt-2.5">
-          <Search
-            size={14}
-            strokeWidth={1.9}
-            className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted"
-            aria-hidden="true"
-          />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={ui.charMap.searchPlaceholder}
-            aria-label={ui.charMap.searchLabel}
-            spellCheck={false}
-            autoComplete="off"
-            className="atlas-input h-9 pl-8 pr-16 font-serif text-[15px]"
-          />
-          <button
-            type="submit"
-            className="absolute right-1 top-1/2 h-7 -translate-y-1/2 rounded-md border border-paper-border bg-paper-warm/70 px-2.5 text-[11px] font-medium text-ink-secondary transition-colors hover:border-seal/35 hover:text-seal"
-          >
-            {ui.common.search}
-          </button>
-        </form>
-
-        <div className="mt-1.5 min-h-[18px]">
-          {resolvedInput.wasSimplified && resolvedInput.attested && (
-            <div className="animate-atlas-fade inline-flex items-center gap-1.5 rounded-full border border-ochre/30 bg-ochre-soft/70 px-2 py-0.5 text-[10.5px] font-medium text-[#8A5A14]">
-              <ArrowRight size={11} strokeWidth={2} aria-hidden="true" />
-              {fmt(ui.charMap.simplifiedHint, {
-                simp: resolvedInput.queryChar,
-                trad: resolvedInput.resolvedChar,
-              })}
-            </div>
-          )}
-          {!resolvedInput.attested && resolvedInput.queryChar !== "" && charIndex && (
-            <div className="animate-atlas-fade inline-flex items-center gap-1.5 rounded-full border border-paper-border bg-paper/70 px-2 py-0.5 text-[10.5px] text-ink-muted">
-              {ui.charMap.noEntry}
-            </div>
-          )}
+        <div
+          role="tablist"
+          aria-label={ui.charMap.lookup.tabsLabel}
+          className="mt-2 grid grid-cols-3 gap-0.5 rounded-xl border border-paper-border bg-paper-warm/55 p-0.5"
+        >
+          {(["char", "mc", "sound"] as const).map((mode) => {
+            const active = lookupMode === mode;
+            return (
+              <button
+                key={mode}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setLookupMode(mode)}
+                className={[
+                  "h-7 rounded-lg px-1 text-[11px] font-medium transition-all duration-150",
+                  active
+                    ? "bg-paper-elevated text-seal shadow-atlasSm"
+                    : "text-ink-secondary hover:bg-paper-elevated/60 hover:text-ink",
+                ].join(" ")}
+              >
+                {ui.charMap.lookup[mode]}
+              </button>
+            );
+          })}
         </div>
+
+        {lookupMode === "char" && (
+          <>
+            <form onSubmit={handleSubmit} className="relative mt-2.5">
+              <Search
+                size={14}
+                strokeWidth={1.9}
+                className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted"
+                aria-hidden="true"
+              />
+              <input
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={ui.charMap.searchPlaceholder}
+                aria-label={ui.charMap.searchLabel}
+                spellCheck={false}
+                autoComplete="off"
+                className="atlas-input h-9 pl-8 pr-16 font-serif text-[15px]"
+              />
+              <button
+                type="submit"
+                className="absolute right-1 top-1/2 h-7 -translate-y-1/2 rounded-md border border-paper-border bg-paper-warm/70 px-2.5 text-[11px] font-medium text-ink-secondary transition-colors hover:border-seal/35 hover:text-seal"
+              >
+                {ui.common.search}
+              </button>
+            </form>
+
+            <div className="mt-1.5 min-h-[18px]">
+              {resolvedInput.wasSimplified && resolvedInput.attested && (
+                <div className="animate-atlas-fade inline-flex items-center gap-1.5 rounded-full border border-ochre/30 bg-ochre-soft/70 px-2 py-0.5 text-[10.5px] font-medium text-[#8A5A14]">
+                  <ArrowRight size={11} strokeWidth={2} aria-hidden="true" />
+                  {fmt(ui.charMap.simplifiedHint, {
+                    simp: resolvedInput.queryChar,
+                    trad: resolvedInput.resolvedChar,
+                  })}
+                </div>
+              )}
+              {!resolvedInput.attested && resolvedInput.queryChar !== "" && charIndex && (
+                <div className="animate-atlas-fade inline-flex items-center gap-1.5 rounded-full border border-paper-border bg-paper/70 px-2 py-0.5 text-[10.5px] text-ink-muted">
+                  {ui.charMap.noEntry}
+                </div>
+              )}
+            </div>
+          </>
+        )}
       </div>
 
       {/* Scrollable body */}
-      <div className="atlas-scroll min-h-0 flex-1 space-y-3.5 overflow-y-auto px-3.5 pb-5 pt-3">
+      <div
+        ref={bodyRef}
+        className="atlas-scroll min-h-0 flex-1 space-y-3.5 overflow-y-auto px-3.5 pb-5 pt-3"
+      >
+        <MCLookupSection
+          active={lookupMode === "mc"}
+          lang={lang}
+          charIndex={charIndex}
+          selectedChar={selectedChar}
+          onPickChar={(char) => onSelectChar(char)}
+        />
+        <SoundLookupSection
+          active={lookupMode === "sound"}
+          lang={lang}
+          dialects={dialects}
+          charIndex={charIndex}
+          selectedChar={selectedChar}
+          scheme={scheme}
+          onPickChar={(char) => onSelectChar(char)}
+          seed={appliedSoundSeed}
+        />
+        {lookupMode === "char" && (
+          <>
         {/* Selected character specimen */}
         <section className="rounded-xl border border-paper-border bg-paper-elevated/90 p-3 shadow-atlasSm">
           <div className="flex items-start gap-3">
@@ -771,6 +848,8 @@ export function CharMapPanel({
             </div>
           )}
         </section>
+          </>
+        )}
       </div>
     </div>
   );

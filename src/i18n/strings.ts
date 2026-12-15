@@ -82,6 +82,42 @@ export interface UiStrings {
     emptyLegend: string;
     loading: string;
     isolateHint: string;
+    lookup: {
+      tabsLabel: string;
+      char: string;
+      mc: string;
+      sound: string;
+      hint: string;
+      mcTitle: string;
+      mcHint: string;
+      mcAny: string;
+      mcInitial: string;
+      mcVoicing: string;
+      mcShe: string;
+      mcRhyme: string;
+      mcDivision: string;
+      mcKaihe: string;
+      mcTone: string;
+      mcKaiheBlank: string;
+      mcNeedFilter: string;
+      mcNoMatch: string;
+      mcLoading: string;
+      mcLoadError: string;
+      mcCount: string;
+      mcMore: string;
+      soundTitle: string;
+      soundHint: string;
+      soundDialect: string;
+      soundQueryLabel: string;
+      soundQueryPlaceholder: string;
+      soundNeedFilter: string;
+      soundNoMatch: string;
+      soundLoading: string;
+      soundLoadError: string;
+      soundMatchSummary: string;
+      soundGroupCount: string;
+      soundMore: string;
+    };
   };
   isogloss: {
     title: string;
@@ -519,6 +555,42 @@ const ZH: UiStrings = {
     emptyLegend: "目前範圍內尚無記音資料",
     loading: "正在整理字音資料…",
     isolateHint: "已隔離：{label}",
+    lookup: {
+      tabsLabel: "查字方式",
+      char: "漢字",
+      mc: "中古地位",
+      sound: "同音字",
+      hint: "點字即在地圖上定位；切回「漢字」可看字音詳情。",
+      mcTitle: "按中古音地位查字",
+      mcHint: "可組合多項條件；結果按方言覆蓋數排序。",
+      mcAny: "不限",
+      mcInitial: "聲母",
+      mcVoicing: "清濁",
+      mcShe: "韻攝",
+      mcRhyme: "韻目",
+      mcDivision: "等",
+      mcKaihe: "開合",
+      mcTone: "聲調",
+      mcKaiheBlank: "未分",
+      mcNeedFilter: "請至少選擇一項中古條件",
+      mcNoMatch: "沒有符合條件的字",
+      mcLoading: "正在載入中古地位索引…",
+      mcLoadError: "中古地位索引載入失敗",
+      mcCount: "共 {n} 字",
+      mcMore: "顯示更多（餘 {n} 字）",
+      soundTitle: "單方言同音字",
+      soundHint: "選一個方言點，輸入 IPA 或 H++ 音節（精確優先，找不到再作包含比對），或按聲韻調篩選。",
+      soundDialect: "方言點",
+      soundQueryLabel: "音節（IPA 或 H++）",
+      soundQueryPlaceholder: "輸入音節，如 ŋi2 或 ngi2…",
+      soundNeedFilter: "輸入音節或選擇聲韻調條件",
+      soundNoMatch: "此方言沒有符合的音節",
+      soundLoading: "正在載入同音字索引…",
+      soundLoadError: "同音字索引載入失敗",
+      soundMatchSummary: "符合 {groups} 個音節 · {chars} 字",
+      soundGroupCount: "{n} 字",
+      soundMore: "顯示更多音節（餘 {n} 組）",
+    },
   },
   isogloss: {
     title: "同言線與音類特徵",
@@ -964,6 +1036,42 @@ const EN: UiStrings = {
     emptyLegend: "No readings within this scope",
     loading: "Loading character readings…",
     isolateHint: "Isolated: {label}",
+    lookup: {
+      tabsLabel: "Lookup mode",
+      char: "Hanzi",
+      mc: "MC position",
+      sound: "Homophones",
+      hint: "Pick a character to locate it on the map; switch back to Hanzi for its full reading detail.",
+      mcTitle: "Find characters by Middle Chinese position",
+      mcHint: "Combine any of the conditions; results are sorted by dialect coverage.",
+      mcAny: "Any",
+      mcInitial: "Initial",
+      mcVoicing: "Voicing",
+      mcShe: "Rhyme group",
+      mcRhyme: "Rhyme",
+      mcDivision: "Division",
+      mcKaihe: "Kaihe",
+      mcTone: "Tone",
+      mcKaiheBlank: "Unspecified",
+      mcNeedFilter: "Pick at least one Middle Chinese condition",
+      mcNoMatch: "No characters match these conditions",
+      mcLoading: "Loading the Middle Chinese index…",
+      mcLoadError: "Could not load the Middle Chinese index",
+      mcCount: "{n} characters",
+      mcMore: "Show more ({n} remaining)",
+      soundTitle: "Homophones in one variety",
+      soundHint: "Choose a variety, then type an IPA or H++ syllable (exact match first, substring fallback), or filter by onset/rhyme/tone.",
+      soundDialect: "Variety",
+      soundQueryLabel: "Syllable (IPA or H++)",
+      soundQueryPlaceholder: "Type a syllable, e.g. ŋi2 or ngi2…",
+      soundNeedFilter: "Type a syllable or choose an onset/rhyme/tone filter",
+      soundNoMatch: "No matching syllables in this variety",
+      soundLoading: "Loading the homophone index…",
+      soundLoadError: "Could not load the homophone index",
+      soundMatchSummary: "{groups} syllables · {chars} characters",
+      soundGroupCount: "{n} characters",
+      soundMore: "Show more syllables ({n} remaining)",
+    },
   },
   isogloss: {
     title: "Isoglosses & MC Features",

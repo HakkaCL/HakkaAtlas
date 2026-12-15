@@ -23,6 +23,9 @@ from pathlib import Path
 from typing import Any, Iterable
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from build_lookup_indexes import build_lookup_indexes as write_lookup_indexes
 
 # Make sibling PyHakka package importable for deterministic IPA -> H++ derivation.
 _SIBLING_PYHAKKA_SRC = (ROOT.parent / "hakka" / "python" / "src").resolve()
@@ -1488,6 +1491,9 @@ def main(argv: Iterable[str] | None = None) -> int:
     sizes: dict[str, int] = {}
     for name, obj in outputs:
         sizes[name] = write_json(out_dir / name, obj)
+    # Reverse lookups are derived from the freshly written char shards +
+    # char_index.json, so they stay in step with the main bundle.
+    sizes.update(write_lookup_indexes(out_dir))
 
     shard_bytes = 0
     for i in range(128):

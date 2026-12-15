@@ -25,6 +25,7 @@ import type {
   CharIndexFile,
   CharScope,
   CharSlot,
+  CompactReading,
   DiachronyFile,
   DialectRecord,
   DisplayScheme,
@@ -55,6 +56,7 @@ import {
 } from "./utils/colors";
 import { REGION_PRESET_BY_KEY, computeConvexHull } from "./utils/geo";
 import { applyDialectPointPriority } from "./utils/dialects";
+import type { SoundLookupSeed } from "./utils/charLookup";
 import {
   getPairwiseDistance,
   loadCharIndex,
@@ -381,6 +383,7 @@ export function App(): JSX.Element {
   const [charScope, setCharScope] = useState<CharScope>("all");
   const [charIncludeHistorical, setCharIncludeHistorical] = useState(false);
   const [showPlaceLabels, setShowPlaceLabels] = useState(true);
+  const [soundLookupSeed, setSoundLookupSeed] = useState<SoundLookupSeed | null>(null);
   const [activeReflex, setActiveReflex] = useState<string | null>(null);
   const [hoveredReflex, setHoveredReflex] = useState<string | null>(null);
   const [charEntryState, setCharEntryState] = useState<{
@@ -1278,6 +1281,25 @@ export function App(): JSX.Element {
     [dialectBySlug, flyTo, isMobile]
   );
 
+  const handleLookupHomophones = useCallback(
+    (slug: string, reading: CompactReading): void => {
+      const query = reading[1] || reading[0];
+      if (!query) return;
+      setSoundLookupSeed({ slug, query, seq: Date.now() });
+      if (isMobile) {
+        setSelectedSlug(null);
+        setMobileSheetOpen(true);
+      } else {
+        setLeftRailOpen(true);
+      }
+    },
+    [isMobile]
+  );
+
+  const handleSoundLookupSeedConsumed = useCallback((): void => {
+    setSoundLookupSeed(null);
+  }, []);
+
   const handleModeChange = useCallback((nextMode: AtlasMode): void => {
     setMode(nextMode);
     setHoveredSlug(null);
@@ -1480,6 +1502,8 @@ export function App(): JSX.Element {
           onActiveReflexChange={setActiveReflex}
           hoveredReflex={hoveredReflex}
           onHoverReflex={setHoveredReflex}
+          soundLookupSeed={soundLookupSeed}
+          onSoundLookupSeedConsumed={handleSoundLookupSeedConsumed}
           onMobileAutoClose={isMobile ? () => setMobileSheetOpen(false) : undefined}
         />
       )}
@@ -1862,6 +1886,7 @@ export function App(): JSX.Element {
               onFocusPhylogeny={handleFocusPhylogeny}
               onClose={() => setSelectedSlug(null)}
               activeCharContext={activeCharContext}
+              onLookupHomophones={handleLookupHomophones}
             />
           )}
 

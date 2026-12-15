@@ -19,6 +19,7 @@ features**, **82 migration islands**, and **166 years of real-time diachrony
 ## 功能
 
 - **字音地圖（Character Sound Map）**：即時檢索 17,775 個漢字（內置 3,178 組簡繁橋接），按聲母／韻母／韻尾／聲調／完整音節著色分群；支援 `IPA`、`H++`（透過 `PyHakka` 為全部 212 個 MCPDict 方言點自動推導，覆蓋率 99.997%）與五度調值三種記音方案切換、圖例點選隔離與 4 個歷史文獻斷面（1860–1926）疊加。
+- **反向查字（Reverse Lookup）**：在字音地圖面板切換「中古地位」或「同音字」查字——前者可按聲母／清濁／韻攝／韻目／等／開合／聲調組合篩選，後者先選定單一方言點再以 IPA／H++ 音節或聲韻調條件查同音字；結果按方言覆蓋數排序、可直接點字定位，方言詳情面板的讀音旁亦可一鍵跳轉同音字。
 - **同言線（Middle Chinese Isoglosses）**：瀏覽 105 項中古音類演變特徵（聲母／韻母／韻尾／聲調／同言線 5 大範疇、8 項標誌性預設特徵），提供狀態比例條與同言線凸包輪廓疊加。
 - **親緣與方言島（Phylogeny & Migration Islands）**：任選 225 個現代方言點繪製 96 特徵分支距離或 CLTS 音韻距離漸層場、Top-K 親緣弧線與聯動 2-D MDS 散點圖；另可切換 82 個方言島與遷徙擴散點，檢視七大原鄉祖源混合比例、祖語保留率與官／粵／閩接觸指標。
 - **百年演變（1860–2024 Diachrony）**：對照新安—惠陽—香港（1860–2024）、梅縣—嘉應（1900–2020）、汀州—長汀（1919–2023）三條跨世紀軸線共 459 項音變檢驗（95% 置信區間與 Holm 顯著性標記）、詞頻擴散回歸與跨時代單字實例比較。
@@ -46,12 +47,13 @@ HakkaAtlas/
       viz/                 # 五度聲調圖、MDS、百年啞鈴圖、驚奇度散點圖等 SVG 組件
     assets/fonts/          # 自託管 SIL Charis 7.000 IPA WOFF2 子集與 OFL 授權
     data/loader.ts         # 128 分片字音按需載入器
-    __tests__/             # Vitest 單元測試（47 項）
+    __tests__/             # Vitest 單元測試（54 項）
   public/
     data/                  # 靜態編譯 JSON 與 128 個字音分片
     geo/                   # 離線標準中國行政區劃與自然地貌 GeoJSON
   scripts/
     build_atlas_data.py    # 由 Hakka-CLDF + PyHakka 編譯靜態數據與 H++ 推導
+    build_lookup_indexes.py # 由字音分片生成中古地位與同音字反查索引
     build_basemap_geo.py   # 編譯離線標準底圖 GeoJSON
     verify_atlas_data.py   # 148 萬項數據一致性與隱私校驗器
 ```
@@ -66,7 +68,7 @@ HakkaAtlas/
 npm install
 npm run dev       # 本機開發伺服器（http://localhost:5173）
 npm run typecheck # TypeScript 嚴格類型檢查
-npm test          # Vitest 測試套件（47 項）
+npm test          # Vitest 測試套件（54 項）
 npm run build     # 生產靜態打包 -> dist/
 ```
 

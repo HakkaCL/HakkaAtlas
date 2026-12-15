@@ -63,6 +63,16 @@ import { SurprisalPanel } from "../components/modes/SurprisalPanel";
 import { AboutModal } from "../components/AboutModal";
 import { TopBar } from "../components/TopBar";
 import { useIsMobile } from "../utils/useIsMobile";
+import {
+  MC_KAIHE_BLANK,
+  countActiveMCFilters,
+  countActiveSoundFilters,
+  getMCFacets,
+  getSoundFacets,
+  parseSoundGroup,
+  queryMCLookup,
+  querySoundGroups,
+} from "../utils/charLookup";
 import type {
   AtlasManifest,
   CharEntry,
@@ -72,7 +82,9 @@ import type {
   DialectRecord,
   DistancesFile,
   IslandsFile,
+  MCLookupFile,
   MapPointDatum,
+  SoundLookupFile,
   SurprisalFile,
   ToneSpec,
 } from "../types/atlas";
@@ -956,6 +968,56 @@ describe("DialectInspector — activeCharContext reading spotlight", () => {
     expect(spotlightIdx).toBeLessThan(html.indexOf("設為親緣焦點"));
   });
 
+  it("offers a homophone lookup action that returns the dialect and primary reading", async () => {
+    if (!meixian) throw new Error("meixian fixture missing");
+    const onLookupHomophones = vi.fn();
+    const activeCharContext: ActiveCharContext = {
+      char: "魚",
+      mcSummary: "疑開三C魚平",
+      readings: [["ng2", "ŋ̍2", "∅", "ŋ̍", "∅", "2", ""]],
+      scheme: "ipa",
+      slot: "onset",
+      reflexKey: "∅",
+      reflexColor: "#B83B28",
+    };
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const root: Root = createRoot(host);
+    const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    env.IS_REACT_ACT_ENVIRONMENT = true;
+    const originalScrollTo = HTMLElement.prototype.scrollTo;
+    HTMLElement.prototype.scrollTo = vi.fn();
+    try {
+      await act(async () => {
+        root.render(
+          createElement(DialectInspector, {
+            dialect: meixian,
+            dialects: [meixian],
+            lang: "zh",
+            onTogglePin: noop,
+            onClose: noop,
+            activeCharContext,
+            onLookupHomophones,
+          }),
+        );
+      });
+      const button = Array.from(host.querySelectorAll("button")).find((candidate) =>
+        candidate.textContent?.includes("查同音字"),
+      );
+      expect(button).toBeTruthy();
+      await act(async () => {
+        button?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      });
+      expect(onLookupHomophones).toHaveBeenCalledWith("meixian", activeCharContext.readings[0]);
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+      host.remove();
+      HTMLElement.prototype.scrollTo = originalScrollTo;
+    }
+  });
+
   it("formats the primary reading with hpp/ipa_value schemes cleanly", () => {
     if (!meixian) throw new Error("meixian fixture missing");
     const base: ActiveCharContext = {
@@ -1307,6 +1369,109 @@ describe("Curated-over-MCPDict map point priority", () => {
       (a, b) => Number(b.properties!.sortKey) - Number(a.properties!.sortKey),
     );
     expect(ranked[0].properties!.slug).toBe("mcp:大埔百候");
+  });
+});
+
+describe("Reverse character lookup — MC position & single-dialect homophones", () => {
+  const mcLookup = readData<MCLookupFile>("mc_lookup.json");
+  const soundLookup = readData<SoundLookupFile>("sound_lookup.json");
+  const charIndex = readData<CharIndexFile>("char_index.json");
+
+  it("combines MC facets and sorts characters by dialect coverage", () => {
+    const matches = queryMCLookup(mcLookup, charIndex, {
+      she: "山",
+      division: "三",
+      tone: "平",
+    });
+    expect(matches.length).toBe(333);
+    expect(matches.some((m) => m.char === "仙")).toBe(true);
+    expect(
+      matches.every((m) =>
+        m.entries.every((e) => e.she === "山" && e.division === "三" && e.tone === "平"),
+      ),
+    ).toBe(true);
+    for (let i = 1; i < matches.length; i += 1) {
+      expect(matches[i - 1].attested).toBeGreaterThanOrEqual(matches[i].attested);
+    }
+    expect(queryMCLookup(mcLookup, charIndex, {})).toEqual([]);
+  });
+
+  it("returns every matching MC position and supports the unspecified kaihe facet", () => {
+    const fish = queryMCLookup(mcLookup, charIndex, {
+      initial: "疑",
+      voicing: "次濁",
+      she: "遇",
+      rhyme: "魚",
+      division: "三",
+      kaihe: "開",
+      tone: "平",
+    }).find((m) => m.char === "魚");
+    expect(fish?.entries.map((entry) => entry.mc_pos)).toContain("疑開三C魚平");
+    expect(countActiveMCFilters({ initial: "疑", she: "遇" })).toBe(2);
+
+    const blank = queryMCLookup(mcLookup, charIndex, {
+      initial: "見",
+      kaihe: MC_KAIHE_BLANK,
+    });
+    expect(blank.length).toBeGreaterThan(0);
+    expect(blank.every((m) => m.entries.every((e) => e.kaihe === ""))).toBe(true);
+    expect(queryMCLookup(mcLookup, charIndex, { kaihe: "開" }).length).toBeGreaterThan(0);
+  });
+
+  it("exposes ordered MC facets for all seven lookup filters", () => {
+    const facets = getMCFacets(mcLookup);
+    expect(facets.initial).toHaveLength(38);
+    expect(facets.initial[0]).toBe("幫");
+    expect(facets.she).toHaveLength(16);
+    expect(facets.she[0]).toBe("通");
+    expect(facets.rhyme).toContain("魚");
+    expect(facets.division).toEqual(["一", "二", "三", "四"]);
+    expect(facets.tone).toEqual(["平", "上", "去", "入"]);
+    expect(facets.kaihe).toEqual(["開", "合"]);
+    expect(facets.voicing).toEqual(["全清", "次清", "全濁", "次濁"]);
+  });
+
+  it("finds Meixian homophones by exact IPA or H++ syllable", () => {
+    const meixian = soundLookup.dialects.meixian;
+    expect(meixian.length).toBe(1677);
+
+    const byIpa = querySoundGroups(meixian, { query: "ŋ̩2" });
+    expect(byIpa).toHaveLength(1);
+    expect(parseSoundGroup(byIpa[0]).chars).toContain("魚");
+
+    // Exact H++ wins over substring matches such as cong2 / cang2.
+    const byHpp = querySoundGroups(meixian, { query: "ng2" });
+    expect(byHpp).toHaveLength(1);
+    expect(byHpp[0][0]).toBe("ng2");
+    expect(parseSoundGroup(byHpp[0]).ipa).toBe("ŋ̩2");
+  });
+
+  it("narrows one dialect by onset, rhyme, coda and tone facets", () => {
+    const meixian = soundLookup.dialects.meixian;
+    const matches = querySoundGroups(meixian, { onset: "∅", tone: "2" });
+    expect(matches).toHaveLength(18);
+    expect(matches.every((g) => g[2] === "∅" && g[5] === "2")).toBe(true);
+
+    const partial = querySoundGroups(meixian, { query: "ŋ̩" });
+    expect(partial.length).toBeGreaterThan(0);
+    expect(partial.every((g) => g[1].toLowerCase().includes("ŋ̩"))).toBe(true);
+
+    const facets = getSoundFacets(meixian);
+    expect(facets.onset).toContain("∅");
+    expect(facets.tone).toContain("2");
+    expect(countActiveSoundFilters({ query: " ", onset: "∅" })).toBe(1);
+    expect(querySoundGroups(meixian, {})).toEqual([]);
+  });
+
+  it("keeps each variety's homophone index separate (Dabu Baihou vs Meixian)", () => {
+    const dabu = querySoundGroups(soundLookup.dialects["dabu-baihou"], { query: "ŋi2" });
+    expect(dabu.some((g) => parseSoundGroup(g).chars.includes("魚"))).toBe(true);
+    expect(
+      querySoundGroups(soundLookup.dialects.meixian, { query: "ŋi2" }).some((g) =>
+        parseSoundGroup(g).chars.includes("魚"),
+      ),
+    ).toBe(false);
+    expect(Object.keys(soundLookup.dialects)).toHaveLength(229);
   });
 });
 
