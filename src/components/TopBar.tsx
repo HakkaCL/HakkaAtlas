@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import type { AtlasMode, BasemapStyle, Lang } from "../types/atlas";
 import { t } from "../i18n/strings";
+import { BrandMark } from "./BrandMark";
 
 export interface TopBarProps {
   mode: AtlasMode;
@@ -64,7 +65,7 @@ export function TopBar({
 
   return (
     <header className="relative z-30 flex h-[48px] shrink-0 items-center justify-between gap-2 border-b border-paper-border bg-paper-elevated/95 px-2.5 backdrop-blur-md sm:px-3.5 md:h-[52px] md:px-3">
-      {/* Brand: vermilion seal + serif title (clicking opens About) */}
+      {/* Brand: official HakkaCL phonetic-bracket mark + serif title (clicking opens About) */}
       <button
         type="button"
         onClick={onToggleAbout}
@@ -73,12 +74,10 @@ export function TopBar({
         aria-label={ui.topbar.aboutHint}
         className="group flex min-w-0 shrink-0 items-center gap-2 rounded-lg text-left transition-opacity hover:opacity-90 disabled:cursor-default md:gap-2.5"
       >
-        <div
-          aria-hidden="true"
-          className="grid h-[26px] w-[26px] shrink-0 place-items-center rounded-[6px] bg-seal font-serif text-[14px] font-semibold leading-none text-paper-elevated shadow-atlasSm ring-1 ring-inset ring-white/15 transition-transform duration-150 group-hover:scale-[1.03] md:h-8 md:w-8 md:rounded-[7px] md:text-[17px]"
-        >
-          客
-        </div>
+        <BrandMark
+          size={30}
+          className="h-[26px] w-[26px] shrink-0 transition-transform duration-150 group-hover:scale-[1.03] md:h-[30px] md:w-[30px]"
+        />
         <div className="flex min-w-0 flex-col justify-center leading-none">
           <h1 className="font-serif text-[15.5px] font-semibold tracking-[0.015em] text-ink md:text-[17px]">
             {ui.brand.name}

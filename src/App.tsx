@@ -68,6 +68,7 @@ import {
   lookupCharData,
 } from "./data/loader";
 import { TopBar } from "./components/TopBar";
+import { BrandMark } from "./components/BrandMark";
 import { AboutModal } from "./components/AboutModal";
 import { MobileBottomNav } from "./components/MobileBottomNav";
 import { AtlasMap } from "./components/AtlasMap";
@@ -214,9 +215,7 @@ function ArchivalLoadingSkeleton({ lang }: { lang: Lang }): JSX.Element {
     <div className="flex h-screen h-[100dvh] w-screen flex-col overflow-hidden bg-paper">
       <header className="flex h-[52px] shrink-0 items-center justify-between gap-3 border-b border-paper-border bg-paper-elevated/95 px-3.5">
         <div className="flex items-center gap-2.5">
-          <div className="grid h-8 w-8 shrink-0 place-items-center rounded-[7px] bg-seal font-serif text-[17px] font-semibold leading-none text-paper-elevated shadow-atlasSm">
-            客
-          </div>
+          <BrandMark size={30} className="h-[30px] w-[30px] shrink-0" />
           <div className="flex flex-col justify-center leading-none">
             <div className="font-serif text-[17px] font-semibold tracking-[0.015em] text-ink">
               {ui.brand.name}
@@ -239,9 +238,7 @@ function ArchivalLoadingSkeleton({ lang }: { lang: Lang }): JSX.Element {
           aria-hidden="true"
         />
         <div className="atlas-panel relative z-10 w-[min(430px,calc(100vw-32px))] rounded-2xl p-7 text-center">
-          <div className="mx-auto grid h-12 w-12 place-items-center rounded-xl bg-seal font-serif text-[26px] font-semibold leading-none text-paper-elevated shadow-atlasSm">
-            客
-          </div>
+          <BrandMark size={48} className="mx-auto h-12 w-12" />
           <div className="mt-3 font-serif text-[24px] font-semibold tracking-tight text-ink">
             {ui.brand.name}
           </div>
@@ -268,9 +265,7 @@ function LoadErrorView({ lang, message }: { lang: Lang; message: string }): JSX.
   return (
     <div className="flex h-screen h-[100dvh] w-screen items-center justify-center bg-paper p-6">
       <div className="atlas-panel w-full max-w-md rounded-2xl p-6 text-center">
-        <div className="mx-auto grid h-10 w-10 place-items-center rounded-xl bg-seal-soft font-serif text-[20px] font-semibold text-seal">
-          客
-        </div>
+        <BrandMark size={40} className="mx-auto h-10 w-10" />
         <h1 className="mt-3 font-serif text-[18px] font-semibold text-ink">
           {ui.errors.dataLoad}
         </h1>

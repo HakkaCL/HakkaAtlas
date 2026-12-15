@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import type { AtlasManifest, AtlasMode, Lang } from "../types/atlas";
 import { fmt, pickLang, t } from "../i18n/strings";
+import { BrandMark } from "./BrandMark";
 
 export interface AboutModalProps {
   open: boolean;
@@ -306,12 +307,7 @@ export function AboutModal({
           />
           <div className="flex items-start justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
-              <div
-                aria-hidden="true"
-                className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] bg-seal font-serif text-[21px] font-semibold leading-none text-paper-elevated shadow-atlasSm ring-1 ring-inset ring-white/15"
-              >
-                客
-              </div>
+              <BrandMark size={38} className="h-9 w-9 shrink-0 md:h-10 md:w-10" />
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="font-serif text-[18px] font-semibold leading-tight tracking-[0.015em] text-ink md:text-[21px]">

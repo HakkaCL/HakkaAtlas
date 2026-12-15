@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">HakkaCL Favicon</title>
+  <rect x="0" y="0" width="256" height="256" rx="48" fill="#1C365B"/>
+  <g id="symbol" transform="translate(35.84, 35.84) scale(0.72)">
+  <path fill="#FFFFFF" d="M17.1 17.1 H88.9 V46.9 H50.9 V209.1 H88.9 V238.9 H17.1 Z"/>
+  <path fill="#FFFFFF" d="M167.1 17.1 H238.9 V238.9 H167.1 V209.1 H205.1 V46.9 H167.1 Z"/>
+  <path fill="#E06D58" d="M70 130 H103.37 L139.37 94 H186 V126 H152.63 L116.63 162 H70 Z"/>
+  </g>
+</svg>

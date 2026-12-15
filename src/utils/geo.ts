@@ -343,17 +343,51 @@ export async function composeAtlasPng(options: AtlasPngOptions): Promise<Blob | 
   ctx.strokeStyle = "#DFD8CA";
   ctx.stroke();
 
-  // Vermilion seal
+  // Official HakkaCL "Phonetic Bracket [~]" brand mark (256x256 master coordinates)
   const sx = cx + pad;
   const sy = cy + (cartH - sealSize) / 2;
-  roundRectPath(ctx, sx, sy, sealSize, sealSize, 7 * u);
-  ctx.fillStyle = "#B83B28";
+  const sc = sealSize / 256;
+  ctx.save();
+  ctx.translate(sx, sy);
+  ctx.scale(sc, sc);
+  // Left & right brackets (#1C365B)
+  ctx.fillStyle = "#1C365B";
+  ctx.beginPath();
+  ctx.moveTo(24, 24);
+  ctx.lineTo(92, 24);
+  ctx.lineTo(92, 52);
+  ctx.lineTo(56, 52);
+  ctx.lineTo(56, 204);
+  ctx.lineTo(92, 204);
+  ctx.lineTo(92, 232);
+  ctx.lineTo(24, 232);
+  ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = "#FBF9F4";
-  ctx.font = `700 ${sealSize * 0.58}px ${SERIF_STACK}`;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText("客", sx + sealSize / 2, sy + sealSize / 2 + 1.5 * u);
+  ctx.beginPath();
+  ctx.moveTo(164, 24);
+  ctx.lineTo(232, 24);
+  ctx.lineTo(232, 232);
+  ctx.lineTo(164, 232);
+  ctx.lineTo(164, 204);
+  ctx.lineTo(200, 204);
+  ctx.lineTo(200, 52);
+  ctx.lineTo(164, 52);
+  ctx.closePath();
+  ctx.fill();
+  // 45° Hakka Terracotta tone bridge (#C8523F)
+  ctx.fillStyle = "#C8523F";
+  ctx.beginPath();
+  ctx.moveTo(72, 130);
+  ctx.lineTo(106.2, 130);
+  ctx.lineTo(138.2, 98);
+  ctx.lineTo(184, 98);
+  ctx.lineTo(184, 126);
+  ctx.lineTo(149.8, 126);
+  ctx.lineTo(117.8, 158);
+  ctx.lineTo(72, 158);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
 
   // Text block
   const tx = sx + sealSize + gap;
