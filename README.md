@@ -1,47 +1,82 @@
-# HakkaAtlas · 客家方言數字地圖集
+# 客家方言數字地圖集｜HakkaAtlas
 
-**Live Atlas**: https://hakkacl.github.io/HakkaAtlas/
+[![Deploy Pages](https://github.com/HakkaCL/HakkaAtlas/actions/workflows/deploy.yml/badge.svg)](https://github.com/HakkaCL/HakkaAtlas/actions/workflows/deploy.yml)
 
-**Digital Linguistic Atlas of Hakka Chinese** — an offline-first, zero-backend interactive cartographic web application for Hakka dialectology and computational historical linguistics.
+An offline-first, zero-backend interactive digital linguistic atlas of Hakka
+Chinese across **229 varieties**, **17,775 characters**, **105 Middle Chinese
+features**, **82 migration islands**, and **166 years of real-time diachrony
+(1860–2024)**.
 
-Built on the open factual strata of [`Hakka-CLDF`](https://github.com/HakkaCL/Hakka-CLDF) and [`PyHakka v0.3.0`](https://github.com/HakkaCL/hakka): **229 Hakka & She varieties**, **17,775 characters** (128 hash-sharded chunks), **105 Middle Chinese phonological features**, **82 migration-island ancestral attributions**, **166-year real-time diachronic trajectories (1860–2024)**, and **2-D surprisal QA & substratum audits**.
+以純前端靜態方式運行的客家方言互動數字地圖集，基於
+[`HakkaCL/Hakka-CLDF`](https://github.com/HakkaCL/Hakka-CLDF) 與
+[`HakkaCL/hakka`](https://github.com/HakkaCL/hakka)（`PyHakka v0.3+`）編譯構建。
+內置全離線標準中國行政區劃矢量底圖與自託管 SIL Charis 7.000 國際音標字型，免後端、免第三方瓦片即可在桌面與手機瀏覽器流暢探索 229 個客家與畬話方言點。
 
-## Five Interactive Atlas Modes
+**線上地圖：** https://hakkacl.github.io/HakkaAtlas/
 
-1. **字音地圖 · Character Sound Map**: Instant lookup across 17,775 characters (with automatic Simplified → Traditional resolution for 3,178 keys), color-coded by phonological slot (`Onset` / `Rhyme` / `Coda` / `Tone` / `Full syllable`), display scheme (`IPA` / `H++` / `Chao five-level pitch`), interactive mineral-pigment legend isolation, and historical stratum overlay.
-2. **同言線 · Middle Chinese Features & Isoglosses**: Full catalog of 105 Middle Chinese phonological features across 5 domains (`initial`, `final`, `coda`, `tone`, `isogloss`), 8 curated iconic isogloss presets (`ISO_05`, `TONE_07`, `INIT_31`, `CODA_07`, `CODA_01`, `TONE_19`, `INIT_26`, `ISO_03`), proportional state distribution bars, and optional spatial convex-hull contour overlays.
-3. **親緣與方言島 · Phylogeny & Migration Islands**:
-   - *Focal Dialect Affinity Field*: Select any of the 225 modern varieties to render continuous cladistic (96-feature Gower) or CLTS phonetic distance gradients, curved geodesic Top-K affinity arcs, NeighborNet `δ` / `Q`-residual diagnostics, and a map-synced 2-D classical MDS scatter plot.
-   - *82 Migration Islands & Founder Attribution*: Curved homeland migration arcs color-coded by 7 ancestral Hakka clusters, filterable across 11 migration streams (`Sichuan/Chongqing`, `Guangxi`, `Taiwan`, `Hainan`, `Southeast Asia`, etc.), with 7-homeland mixture weights, founder retention, and Mandarin/Yue/Min contact metrics.
-4. **百年演變 · 1860–2024 Real-Time Diachrony**: Dedicated archival split-stage exploring 3 century-scale trajectories (`A2` Xin'an–Huiyang–Hong Kong 1860–2024, `A1` Meixian–Jiaying 1900–2020, `A3` Tingzhou–Changting 1919–2023) with a Tufte dumbbell rate-shift chart (95% CIs & Holm significance badges), attested changed-character specimens, and interactive cross-era character comparison.
-5. **驚奇度質檢 · Surprisal QA & Substratum Explorer**: Synchronized map and explorer for 150 pan-Hakka `Q2` irregular/substratum candidates (e.g., `拖 tʰo1` shared across 92 varieties), 189 verified `Q1` upstream MCPDict transcription anomalies (`raw → fix` diff & line citations), and a Top-500 high-peer `MC × Peer` surprisal scatter plot.
+---
 
-### Cross-Cutting Scholarly Tools
-- **Dialect Specimen Inspector**: Slide-over card with a custom SVG **5-level Chao pitch contour staff**, Top-5 cladistic & phonetic relatives, 7-homeland island admixture bar, key MC innovations, and bibliographic citation.
-- **Multi-Dialect Comparator Drawer**: Pin 1–4 varieties for live multi-character IPA/Chao/H++ side-by-side comparison, pairwise cladistic & phonetic distances, and divergent iconic MC feature diffs.
-- **Offline Standard Vector Cartography + Publication PNG Export**: Bundles standard China administrative boundaries (DataV.GeoAtlas `areas_v3`: all 34 provincial units incl. Hong Kong/Macau SARs, Taiwan with Diaoyu & Chiwei Islands, Hainan with South China Sea islands, and the ten-dash line) layered seamlessly over Natural Earth 50m physical coastlines & rivers, with two 100%-offline vector styles (`紙紋輿圖 / Paper Atlas` and `極簡圖版 / Clean Plate`) and hi-res PNG cartouche export.
-- **Responsive Mobile & Tablet Experience**: Dedicated mobile shell (`< 768px`) with 5-tab bottom navigation, full-bleed landing map, Apple-Maps-style peekable control & inspector bottom sheets, horizontally scrollable regional camera strip, and iOS safe-area (`100dvh`) support.
+## 功能
 
-## Quick Start
+- **字音地圖（Character Sound Map）**：即時檢索 17,775 個漢字（內置 3,178 組簡繁橋接），按聲母／韻母／韻尾／聲調／完整音節著色分群；支援 `IPA`、`H++`（透過 `PyHakka` 為全部 212 個 MCPDict 方言點自動推導，覆蓋率 99.997%）與五度調值三種記音方案切換、圖例點選隔離與 4 個歷史文獻斷面（1860–1926）疊加。
+- **同言線（Middle Chinese Isoglosses）**：瀏覽 105 項中古音類演變特徵（聲母／韻母／韻尾／聲調／同言線 5 大範疇、8 項標誌性預設特徵），提供狀態比例條與同言線凸包輪廓疊加。
+- **親緣與方言島（Phylogeny & Migration Islands）**：任選 225 個現代方言點繪製 96 特徵分支距離或 CLTS 音韻距離漸層場、Top-K 親緣弧線與聯動 2-D MDS 散點圖；另可切換 82 個方言島與遷徙擴散點，檢視七大原鄉祖源混合比例、祖語保留率與官／粵／閩接觸指標。
+- **百年演變（1860–2024 Diachrony）**：對照新安—惠陽—香港（1860–2024）、梅縣—嘉應（1900–2020）、汀州—長汀（1919–2023）三條跨世紀軸線共 459 項音變檢驗（95% 置信區間與 Holm 顯著性標記）、詞頻擴散回歸與跨時代單字實例比較。
+- **驚奇度質檢（Surprisal QA & Substratum）**：檢視 150 條泛客底層／共享異讀候選（如跨 92 點共享的 `拖 tʰo1`）、189 條經核驗的 MCPDict 上游錯錄修正對照與 Top-500「中古音 × 鄰點」二維驚奇度散點圖。
+- **方言詳情面板與多點對比**：點選任一方言點展開 SVG 五度調值曲線圖、計量診斷與最近鄰 Top 5；可釘選 1–4 個方言點並排對照任意漢字讀音、兩兩距離與標誌性中古特徵分歧。
+- **離線標準矢量底圖與出版級匯出**：底圖由 DataV.GeoAtlas（`areas_v3` 標準中國省界、港澳、臺灣含釣魚島與赤尾嶼、海南及南海諸島與十段線）疊加 Natural Earth 50m 純自然海岸線與水系離線繪製，支援「紙紋輿圖」與「極簡圖版」雙主題切換與高解析度 PNG 匯出。
+- **專業 IPA 排版與手機端適配**：自託管 SIL Charis 7.000 子集（完整保留 `GPOS kern/mark/mkmk` 定位，精準對齊 `ŋ̍`、`m̩`、`ã`、`t͡s` 與漢語方言音標 `ɿ ʅ ʮ ʯ ȵ ȶ`）；手機端提供底部五分頁導覽、雙高度展開面板與吸頂頁籤。
+
+---
+
+## 專案結構
+
+```text
+HakkaAtlas/
+  src/
+    App.tsx                # 主狀態與五模式地圖協調
+    components/
+      AtlasMap.tsx         # MapLibre 離線標準矢量地圖、弧線、凸包與浮窗
+      DialectInspector.tsx # 方言詳情面板（含手機雙高度與吸頂頁籤）
+      ComparatorDrawer.tsx # 多方言並排試紙與距離對比抽屜
+      modes/               # 字音／同言線／親緣與方言島／百年演變／驚奇度五模式面板
+      viz/                 # 五度聲調圖、MDS、百年啞鈴圖、驚奇度散點圖等 SVG 組件
+    assets/fonts/          # 自託管 SIL Charis 7.000 IPA WOFF2 子集與 OFL 授權
+    data/loader.ts         # 128 分片字音按需載入器
+    __tests__/             # Vitest 單元測試（28 項）
+  public/
+    data/                  # 靜態編譯 JSON 與 128 個字音分片
+    geo/                   # 離線標準中國行政區劃與自然地貌 GeoJSON
+  scripts/
+    build_atlas_data.py    # 由 Hakka-CLDF + PyHakka 編譯靜態數據與 H++ 推導
+    build_basemap_geo.py   # 編譯離線標準底圖 GeoJSON
+    verify_atlas_data.py   # 148 萬項數據一致性與隱私校驗器
+```
+
+---
+
+## 本機開發
+
+需要 Node.js 20+（若需重建靜態數據則另需 Python 3.10+ 與相鄰倉庫 `../hakka-cldf`、`../hakka`）：
 
 ```bash
 npm install
-npm run dev       # Local dev server (http://localhost:5173)
-npm run typecheck # Strict TypeScript check
-npm test          # Vitest suite (22 tests)
-npm run build     # Production static build -> dist/
+npm run dev       # 本機開發伺服器（http://localhost:5173）
+npm run typecheck # TypeScript 嚴格類型檢查
+npm test          # Vitest 測試套件（28 項）
+npm run build     # 生產靜態打包 -> dist/
 ```
 
-### Rebuilding Static Data
-
-Requires sibling repositories `../hakka-cldf` and `../hakka` (with `PyHakka v0.3.0` SQLite):
+重建靜態數據與完整性校驗：
 
 ```bash
 python3 scripts/build_atlas_data.py
 python3 scripts/verify_atlas_data.py
 ```
 
-## License & Attribution
+---
 
-- **Source code**: [MIT License](LICENSE)
-- **Bundled linguistic & cartographic data**: See [NOTICE.md](NOTICE.md) for full upstream licensing (`MIT`, `CC BY 4.0`, `CC BY-ND 3.0 TW`, `CC0` / Public Domain). Contains only objective phonological & historical-linguistic facts — no dictionary definitions, glosses, or example sentences.
+## 授權與資料來源
+
+- **程式碼**：[MIT License](LICENSE)。
+- **語言數據、底圖與字型授權**：詳見 [NOTICE.md](NOTICE.md)（涵蓋 `MIT`、`CC BY 4.0`、`CC BY-ND 3.0 TW`、`CC0`、Public Domain 與 SIL OFL 1.1）。本倉庫僅包含客觀語音與音韻演變事實，不含任何版權詞典釋義或例句。

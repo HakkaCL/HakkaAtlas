@@ -17,3 +17,8 @@ All source code in `HakkaAtlas` is released under the [MIT License](LICENSE). St
 - **Standard China Administrative Boundaries (`public/geo/china_provinces.geojson`, `china_outline.geojson`, `china_ten_dash.geojson`)**: Compiled from Aliyun **DataV.GeoAtlas (`areas_v3`)** standard China administrative boundaries (34 provincial-level units including Hong Kong & Macau SARs, Taiwan Province with Diaoyu & Chiwei Islands, Hainan with South China Sea islands, standard national boundary, and ten-dash line).
 - **Surrounding East/Southeast Asia Coastlines & Rivers (`public/geo/land.geojson`, `rivers.geojson`, `graticule.geojson`)**: Pure physical land coastlines (without international political borders) and rivers derived from [Natural Earth 1:50m Physical Vectors](https://www.naturalearthdata.com/) — **Public Domain**.
 - **100% Offline Vector Architecture**: Both basemap themes (`Paper Atlas` and `Clean Plate`) render purely from bundled local GeoJSON without third-party overseas map tiles.
+
+## Typography Attribution
+
+- **IPA & Sinological Phonetic Typeface (`src/assets/fonts/HakkaAtlasIPA-*.woff2`)**: Subset of SIL Global's Charis 7.000 (Copyright © 1997–2025 SIL Global), licensed under the [SIL Open Font License 1.1](src/assets/fonts/OFL-Charis.txt) and renamed per OFL Reserved Font Name terms.
+- **Rare CJK Extension B Glyph (`U+2028E` 𠊎 in `src/index.css`)**: Single-glyph subset of HanaMinB (© 2013 GlyphWiki Project), dual-licensed under the Hanazono Font License and SIL OFL 1.1, renamed per OFL RFN terms.
