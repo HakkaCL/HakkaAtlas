@@ -20,6 +20,7 @@ import {
   splitHppSlots,
   toSuperscript,
 } from "../../utils/colors";
+import type { CategoryLegendItem } from "../../utils/colors";
 import { lookupCharData } from "../../data/loader";
 
 export interface CharMapPanelProps {
@@ -47,6 +48,8 @@ export interface CharMapPanelProps {
   onActiveReflexChange?: (key: string | null) => void;
   hoveredReflex?: string | null;
   onHoverReflex?: (key: string | null) => void;
+  /** Optional mobile callback invoked after a featured chip or search submit selects a character. */
+  onMobileAutoClose?: () => void;
 }
 
 const SLOT_OPTIONS: CharSlot[] = ["onset", "rhyme", "coda", "tone", "full"];
@@ -99,6 +102,41 @@ export function scopeDialectsFor(
     if (scope === "she") return d.is_she;
     return true;
   });
+}
+
+export interface CharLegendModel {
+  legend: CategoryLegendItem[];
+  total: number;
+}
+
+/**
+ * Build the reflex count legend (top 9 + Other) for a character entry over an
+ * already-scoped dialect list. Shared by the desktop panel, the mobile overlay
+ * and the App-level inspector context so colours & percentages match the map.
+ */
+export function computeCharLegendModel(
+  entry: CharEntry | null | undefined,
+  scopedDialects: DialectRecord[],
+  slot: CharSlot,
+  scheme: DisplayScheme,
+): CharLegendModel {
+  const empty: CharLegendModel = { legend: [], total: 0 };
+  if (!entry) return empty;
+
+  const counts = new Map<string, number>();
+  let total = 0;
+  for (const d of scopedDialects) {
+    const reading = entry.r[d.slug]?.[0];
+    if (!reading) continue;
+    const key = reflexKeyFor(reading, slot, scheme, d.tones);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+    total += 1;
+  }
+  if (total === 0) return empty;
+
+  const countsArr = Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
+  const { legend } = assignCategoryColors(countsArr, MAX_BUCKETS);
+  return { legend, total };
 }
 
 function ToggleChip({
@@ -165,6 +203,7 @@ export function CharMapPanel({
   onActiveReflexChange,
   hoveredReflex: hoveredReflexProp,
   onHoverReflex,
+  onMobileAutoClose,
 }: CharMapPanelProps): JSX.Element {
   const ui = t(lang);
 
@@ -269,6 +308,7 @@ export function CharMapPanel({
     const r = resolvedInput;
     if (r.attested && r.resolvedChar) {
       onSelectChar(r.resolvedChar);
+      onMobileAutoClose?.();
     }
   };
 
@@ -372,26 +412,7 @@ export function CharMapPanel({
   );
 
   const legendModel = useMemo(() => {
-    const empty = {
-      legend: [] as Array<{ key: string; label: string; count: number; color: string }>,
-      total: 0,
-    };
-    if (!entry) return empty;
-
-    const counts = new Map<string, number>();
-    let total = 0;
-    for (const d of scopedDialects) {
-      const reading = entry.r[d.slug]?.[0];
-      if (!reading) continue;
-      const key = reflexKeyFor(reading, slot, scheme, d.tones);
-      counts.set(key, (counts.get(key) ?? 0) + 1);
-      total += 1;
-    }
-    if (total === 0) return empty;
-
-    const countsArr = Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
-    const { legend } = assignCategoryColors(countsArr, MAX_BUCKETS);
-    return { legend, total };
+    return computeCharLegendModel(entry, scopedDialects, slot, scheme);
   }, [entry, scopedDialects, slot, scheme]);
 
   const legendTotal = legendModel.total;
@@ -516,6 +537,7 @@ export function CharMapPanel({
                     onClick={() => {
                       setQuery(fc.char);
                       onSelectChar(fc.char, fc.default_slot);
+                      onMobileAutoClose?.();
                     }}
                     aria-pressed={active}
                     title={lang === "en" ? fc.tag_en : fc.tag_zh}

@@ -47,6 +47,13 @@ import { MdsScatter } from "../components/viz/MdsScatter";
 import { DiachronySlopeChart } from "../components/viz/DiachronySlopeChart";
 import { SurprisalScatter } from "../components/viz/SurprisalScatter";
 import { MobileBottomNav } from "../components/MobileBottomNav";
+import { DialectInspector } from "../components/DialectInspector";
+import type { ActiveCharContext } from "../components/DialectInspector";
+import {
+  MobileCharOverlay,
+  resolveMobileCharQuery,
+} from "../components/modes/MobileCharOverlay";
+import type { MobileCharOverlayProps } from "../components/modes/MobileCharOverlay";
 import { useIsMobile } from "../utils/useIsMobile";
 import type {
   AtlasManifest,
@@ -657,6 +664,352 @@ describe("MobileBottomNav — five-tab phone navigation", () => {
       });
       host.remove();
     }
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/*  MobileCharOverlay — mobile sound-map search + live legend dock     */
+/* ------------------------------------------------------------------ */
+
+describe("MobileCharOverlay — direct search, slots & live legend dock", () => {
+  const charIndex = readData<CharIndexFile>("char_index.json");
+  const legend = [
+    { key: "ŋ", label: "ŋ", count: 107, color: CATEGORICAL_PALETTE[0] },
+    { key: "ȵ", label: "ȵ", count: 108, color: CATEGORICAL_PALETTE[1] },
+  ];
+  const baseProps = (): MobileCharOverlayProps => ({
+    lang: "zh",
+    charIndex,
+    selectedChar: "魚",
+    entryLoading: false,
+    slot: "onset",
+    onSlotChange: vi.fn(),
+    scheme: "ipa",
+    onSchemeChange: vi.fn(),
+    scope: "all",
+    includeHistorical: false,
+    showCoreLabels: false,
+    activeReflex: null,
+    onActiveReflexChange: vi.fn(),
+    legendModel: { legend, total: 215 },
+    onSelectChar: vi.fn(),
+    onOpenSheet: vi.fn(),
+  });
+
+  it("renders the search input, scheme toggle, 5 slot buttons, proportional bar & legend chips with exact percentages", () => {
+    const html = renderToStaticMarkup(
+      createElement(MobileCharOverlay, baseProps())
+    );
+    // Direct search input at 16px (prevents iOS Safari focus zoom).
+    expect(html).toContain("<input");
+    expect(html).toContain("text-[16px]");
+    expect(html).toContain("placeholder:text-ink-muted/70");
+    // 1-tap scheme toggle.
+    expect(html).toContain(">IPA</button>");
+    // 5 phonological slot buttons.
+    for (const label of ["聲母", "韻母", "韻尾", "聲調", "全音節"]) {
+      expect(html).toContain(`>${label}</button>`);
+    }
+    // Proportional stacked bar: 107/215 and 108/215 widths with mineral colors.
+    expect(html).toMatch(/style="width:49\.7\d*%;background-color:#B83B28"/);
+    expect(html).toMatch(/style="width:50\.2\d*%;background-color:#244C6E"/);
+    // Interactive legend chips with exact percentages & counts.
+    expect(html).toContain(">ŋ</span>");
+    expect(html).toContain(">ȵ</span>");
+    expect(html).toContain("49.8%");
+    expect(html).toContain("50.2%");
+    expect(html).toContain("(107)");
+    expect(html).toContain("(108)");
+    expect(html).toContain("215 點");
+    // Filter indicator hidden on default scope, sheet-detail trigger present.
+    expect(html).not.toContain("bg-seal ring-2");
+    expect(html).toContain("篩選／詳情");
+  });
+
+  it("shows loading skeleton, empty legend fallback and active filter dot", () => {
+    const loadingHtml = renderToStaticMarkup(
+      createElement(MobileCharOverlay, {
+        ...baseProps(),
+        entryLoading: true,
+      })
+    );
+    expect(loadingHtml).toContain("atlas-skeleton");
+    expect(loadingHtml).toContain("載入記音…");
+
+    const emptyHtml = renderToStaticMarkup(
+      createElement(MobileCharOverlay, {
+        ...baseProps(),
+        legendModel: { legend: [], total: 0 },
+      })
+    );
+    expect(emptyHtml).toContain("暫無記音資料");
+
+    const filteredHtml = renderToStaticMarkup(
+      createElement(MobileCharOverlay, {
+        ...baseProps(),
+        scope: "islands",
+        activeReflex: "ŋ",
+      })
+    );
+    expect(filteredHtml).toContain("bg-seal ring-2");
+    expect(filteredHtml).toContain("清除隔離");
+    expect(filteredHtml).toContain("顯示全部");
+    expect(filteredHtml).toContain("opacity-55");
+  });
+
+  it("invokes onActiveReflexChange on chip tap and cycles onSchemeChange on scheme toggle", async () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const root: Root = createRoot(host);
+    const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    env.IS_REACT_ACT_ENVIRONMENT = true;
+    const props = baseProps();
+    const onActiveReflexChange = vi.fn();
+    const onSchemeChange = vi.fn();
+    const onSlotChange = vi.fn();
+
+    try {
+      await act(async () => {
+        root.render(
+          createElement(MobileCharOverlay, {
+            ...props,
+            onActiveReflexChange,
+            onSchemeChange,
+            onSlotChange,
+          })
+        );
+      });
+      expect(host.querySelector("input")).not.toBeNull();
+      const buttons = Array.from(host.querySelectorAll("button"));
+
+      const schemeButton = buttons.find((b) => b.textContent?.trim() === "IPA");
+      expect(schemeButton).toBeDefined();
+      await act(async () => {
+        schemeButton!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      });
+      expect(onSchemeChange).toHaveBeenLastCalledWith("hpp");
+
+      await act(async () => {
+        root.render(
+          createElement(MobileCharOverlay, {
+            ...props,
+            scheme: "hpp",
+            onActiveReflexChange,
+            onSchemeChange,
+            onSlotChange,
+          })
+        );
+      });
+      const hppButton = Array.from(host.querySelectorAll("button")).find(
+        (b) => b.textContent?.trim() === "H++"
+      );
+      expect(hppButton).toBeDefined();
+      await act(async () => {
+        hppButton!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      });
+      expect(onSchemeChange).toHaveBeenLastCalledWith("ipa_value");
+
+      await act(async () => {
+        root.render(
+          createElement(MobileCharOverlay, {
+            ...props,
+            scheme: "ipa_value",
+            onActiveReflexChange,
+            onSchemeChange,
+            onSlotChange,
+          })
+        );
+      });
+      const chaoButton = Array.from(host.querySelectorAll("button")).find(
+        (b) => b.textContent?.trim() === "調值"
+      );
+      expect(chaoButton).toBeDefined();
+      await act(async () => {
+        chaoButton!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      });
+      expect(onSchemeChange).toHaveBeenLastCalledWith("ipa");
+
+      // Five slot buttons; tapping 韻母 calls onSlotChange("rhyme").
+      const slotLabels = ["聲母", "韻母", "韻尾", "聲調", "全音節"];
+      const slotButtons = Array.from(host.querySelectorAll("button")).filter((b) =>
+        slotLabels.includes(b.textContent?.trim() ?? "")
+      );
+      expect(slotButtons).toHaveLength(5);
+      await act(async () => {
+        slotButtons[1].dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      });
+      expect(onSlotChange).toHaveBeenLastCalledWith("rhyme");
+
+      // Legend chip toggles isolation on, then off when already active.
+      const chip = Array.from(host.querySelectorAll("button")).find((b) =>
+        b.textContent?.includes("49.8%")
+      );
+      expect(chip).toBeDefined();
+      await act(async () => {
+        chip!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      });
+      expect(onActiveReflexChange).toHaveBeenLastCalledWith("ŋ");
+
+      await act(async () => {
+        root.render(
+          createElement(MobileCharOverlay, {
+            ...props,
+            activeReflex: "ŋ",
+            onActiveReflexChange,
+            onSchemeChange,
+            onSlotChange,
+          })
+        );
+      });
+      const activeChip = Array.from(host.querySelectorAll("button")).find((b) =>
+        b.textContent?.includes("49.8%")
+      );
+      expect(activeChip?.getAttribute("aria-pressed")).toBe("true");
+      await act(async () => {
+        activeChip!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      });
+      expect(onActiveReflexChange).toHaveBeenLastCalledWith(null);
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+      host.remove();
+    }
+  });
+
+  it("resolves simplified characters to attested traditional forms", () => {
+    expect(resolveMobileCharQuery("鱼", charIndex)).toEqual({
+      queryChar: "鱼",
+      resolvedChar: "魚",
+      wasSimplified: true,
+      attested: true,
+    });
+    expect(resolveMobileCharQuery("  魚 ", charIndex)).toMatchObject({
+      queryChar: "魚",
+      resolvedChar: "魚",
+      wasSimplified: false,
+      attested: true,
+    });
+    expect(resolveMobileCharQuery("A", charIndex).attested).toBe(false);
+    expect(resolveMobileCharQuery("   ", charIndex).queryChar).toBe("");
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/*  DialectInspector — Mode 1 character reading spotlight              */
+/* ------------------------------------------------------------------ */
+
+describe("DialectInspector — activeCharContext reading spotlight", () => {
+  const dialects = readData<DialectRecord[]>("dialects.json");
+  const meixian = dialects.find((d) => d.slug === "meixian");
+  const noop = (): void => undefined;
+
+  it("renders attested primary reading, alternate notation and multiple readings", () => {
+    if (!meixian) throw new Error("meixian fixture missing");
+    const activeCharContext: ActiveCharContext = {
+      char: "魚",
+      mcSummary: "疑開三C魚平",
+      readings: [
+        ["ng2", "ŋ̍2", "∅", "ŋ̍", "∅", "2", "="],
+        ["ng3", "ŋ̍3", "∅", "ŋ̍", "∅", "3", "-"],
+      ] as CompactReading[],
+      scheme: "ipa",
+      slot: "onset",
+      reflexKey: "∅",
+      reflexColor: "#B83B28",
+    };
+    const html = renderToStaticMarkup(
+      createElement(DialectInspector, {
+        dialect: meixian,
+        dialects: [meixian],
+        lang: "zh",
+        onTogglePin: noop,
+        onClose: noop,
+        activeCharContext,
+      })
+    );
+    // Spotlight card contents.
+    expect(html).toContain("字音對照");
+    expect(html).toContain(">魚</div>");
+    expect(html).toContain("ŋ̍2");
+    expect(html).toContain("H++ ng2");
+    expect(html).toContain("調值 ¹¹");
+    expect(html).toContain("聲母 ∅");
+    expect(html).toContain("#B83B28");
+    expect(html).toContain(">白</span>");
+    // Second (literary) reading chip.
+    expect(html).toContain("ŋ̍3");
+    expect(html).toContain(">文</span>");
+    expect(html).toContain("疑開三C魚平");
+    // Spotlight is rendered at the very top of the scrollable inspector body.
+    const spotlightIdx = html.indexOf("字音對照");
+    expect(spotlightIdx).toBeGreaterThan(-1);
+    expect(spotlightIdx).toBeLessThan(html.indexOf("聲調系統與五度調值"));
+    expect(spotlightIdx).toBeLessThan(html.indexOf("設為親緣焦點"));
+  });
+
+  it("formats the primary reading with hpp/ipa_value schemes cleanly", () => {
+    if (!meixian) throw new Error("meixian fixture missing");
+    const base: ActiveCharContext = {
+      char: "魚",
+      readings: [["ng2", "ŋ̍2", "∅", "ŋ̍", "∅", "2", "="]],
+      scheme: "hpp",
+      slot: "onset",
+      reflexKey: "∅",
+      reflexColor: "#B83B28",
+    };
+    const hppHtml = renderToStaticMarkup(
+      createElement(DialectInspector, {
+        dialect: meixian,
+        dialects: [meixian],
+        lang: "zh",
+        onTogglePin: noop,
+        onClose: noop,
+        activeCharContext: base,
+      })
+    );
+    expect(hppHtml).toContain(">ng2</span>");
+    expect(hppHtml).toContain("IPA ŋ̍2");
+    expect(hppHtml).toContain("調值 ¹¹");
+
+    const chaoHtml = renderToStaticMarkup(
+      createElement(DialectInspector, {
+        dialect: meixian,
+        dialects: [meixian],
+        lang: "zh",
+        onTogglePin: noop,
+        onClose: noop,
+        activeCharContext: { ...base, scheme: "ipa_value" },
+      })
+    );
+    expect(chaoHtml).toContain("ŋ̍¹¹");
+    expect(chaoHtml).toContain("IPA ŋ̍2");
+    expect(chaoHtml).toContain("H++ ng2");
+  });
+
+  it("renders an unattested fallback when the dialect has no reading", () => {
+    if (!meixian) throw new Error("meixian fixture missing");
+    const html = renderToStaticMarkup(
+      createElement(DialectInspector, {
+        dialect: meixian,
+        dialects: [meixian],
+        lang: "zh",
+        onTogglePin: noop,
+        onClose: noop,
+        activeCharContext: {
+          char: "魚",
+          mcSummary: "疑開三C魚平",
+          readings: [],
+          scheme: "ipa",
+          slot: "onset",
+          reflexKey: null,
+          reflexColor: null,
+        },
+      })
+    );
+    expect(html).toContain("此方言未收錄此字");
+    expect(html).toContain(">魚</div>");
+    expect(html).not.toContain("聲母 ∅");
   });
 });
 

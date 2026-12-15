@@ -435,6 +435,8 @@ export interface AtlasMapProps {
   isMobile?: boolean;
   /** Vertical clearance (px) above the collapsed mobile peek bar for the zoom stack. */
   bottomOffsetPx?: number;
+  /** Vertical offset (px) from the top for the mobile attribution pill (clears mobile overlays). */
+  topOffsetPx?: number;
 }
 
 export interface ToneContourChartProps {

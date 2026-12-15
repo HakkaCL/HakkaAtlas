@@ -12,8 +12,11 @@ import {
   X,
 } from "lucide-react";
 import type {
+  CharSlot,
+  CompactReading,
   CompactMCValue,
   DialectRecord,
+  DisplayScheme,
   DistanceMetric,
   DistancesFile,
   IslandAttribution,
@@ -25,6 +28,8 @@ import type {
 } from "../types/atlas";
 import { fmt, pickLang, subgroupLabel, t } from "../i18n/strings";
 import {
+  formatChaoValue,
+  formatReadingByScheme,
   interpolateDistanceColor,
   mixHex,
   subgroupColor,
@@ -33,6 +38,16 @@ import {
 import { useIsMobile } from "../utils/useIsMobile";
 import { ToneContourChart } from "./viz/ToneContourChart";
 import { StackedBar } from "./viz/StackedBar";
+
+export interface ActiveCharContext {
+  char: string;
+  mcSummary?: string;
+  readings: CompactReading[];
+  scheme: DisplayScheme;
+  slot: CharSlot;
+  reflexKey: string | null;
+  reflexColor: string | null;
+}
 
 export interface DialectInspectorProps {
   /** Selected dialect record (or pass `selectedSlug` and let the inspector resolve it). */
@@ -51,6 +66,8 @@ export interface DialectInspectorProps {
   /** Switch to Phylogeny mode with this dialect as the focal variety. */
   onFocusPhylogeny?: (slug: string) => void;
   onClose: () => void;
+  /** Mode 1 reading spotlight for the selected character in this dialect. */
+  activeCharContext?: ActiveCharContext | null;
 }
 
 type InspectorTab = "overview" | "mc" | "biblio";
@@ -129,6 +146,13 @@ function pctText(value: number | null | undefined): string {
   return `${(value * 100).toFixed(1)}%`;
 }
 
+function readingMarkLabel(mark: string, lang: Lang): string | null {
+  if (mark === "-") return pickLang(lang, "文", "lit.");
+  if (mark === "=") return pickLang(lang, "白", "coll.");
+  if (mark === "+") return pickLang(lang, "俗", "pop.");
+  return null;
+}
+
 function MetricMeter({
   label,
   value,
@@ -202,6 +226,7 @@ export function DialectInspector({
   onSelectDialect,
   onFocusPhylogeny,
   onClose,
+  activeCharContext = null,
 }: DialectInspectorProps): JSX.Element | null {
   const ui = t(lang);
   const isMobile = useIsMobile();
@@ -558,6 +583,119 @@ export function DialectInspector({
         ref={scrollRef}
         className="atlas-scroll relative min-h-0 flex-1 overflow-y-auto"
       >
+        {/* Mode 1 character reading spotlight (kept at the very top for instant mobile visibility) */}
+        {activeCharContext && (() => {
+          const ctx = activeCharContext;
+          const readings = ctx.readings;
+          const primary = readings[0] ?? null;
+          const slotLabel = ui.slots[ctx.slot].label;
+          const reflexDisplay = ctx.reflexKey ? ctx.reflexKey : "∅";
+          const reflexDotColor = ctx.reflexColor ?? "#6C737E";
+          const primaryMark = primary ? readingMarkLabel(primary[6] ?? "", lang) : null;
+
+          const altParts: string[] = [];
+          if (primary) {
+            if (ctx.scheme !== "ipa") {
+              const ipa = primary[1] || formatReadingByScheme(primary, "ipa", dialect.tones);
+              if (ipa) altParts.push(`IPA ${ipa}`);
+            }
+            if (ctx.scheme !== "hpp" && primary[0]) {
+              altParts.push(`H++ ${primary[0]}`);
+            }
+            const chaoRaw = dialect.tones[primary[5]]?.value?.trim();
+            if (ctx.scheme !== "ipa_value" && chaoRaw && /^[0-5]+$/.test(chaoRaw)) {
+              altParts.push(`${pickLang(lang, "調值", "Chao")} ${formatChaoValue(chaoRaw)}`);
+            }
+          }
+          const altLine = altParts.join(" · ");
+
+          return (
+            <section
+              aria-label={pickLang(lang, "字音對照", "Character reading")}
+              className="mx-3.5 mt-2.5 rounded-xl border border-seal/25 bg-seal-soft/30 px-3 py-2.5 md:mx-4"
+            >
+              <div className="flex items-start gap-2.5">
+                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-seal/25 bg-paper-elevated font-serif text-[23px] font-semibold leading-none text-ink">
+                  {ctx.char}
+                </div>
+                <div className="min-w-0 flex-1">
+                  {!primary ? (
+                    <>
+                      <div className="text-[12px] font-medium leading-snug text-ink-secondary">
+                        {pickLang(
+                          lang,
+                          "此方言未收錄此字",
+                          "No reading recorded for this variety",
+                        )}
+                      </div>
+                      {ctx.mcSummary && (
+                        <div className="mt-0.5 truncate font-ipa text-[10.5px] text-ink-muted tabular-nums">
+                          {ctx.mcSummary}
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <span className="font-ipa text-[19px] font-semibold leading-tight text-ink tabular-nums">
+                          {formatReadingByScheme(primary, ctx.scheme, dialect.tones)}
+                        </span>
+                        {primaryMark && (
+                          <span className="inline-flex items-center rounded border border-ochre/30 bg-ochre-soft/80 px-1 py-px text-[9.5px] font-semibold leading-none text-ochre">
+                            {primaryMark}
+                          </span>
+                        )}
+                        <span className="inline-flex items-center gap-1 rounded-full border border-seal/25 bg-paper-elevated/85 px-1.5 py-0.5 font-ipa text-[10.5px] font-semibold leading-none text-ink-secondary tabular-nums">
+                          <span
+                            className="h-2 w-2 shrink-0 rounded-full"
+                            style={{ backgroundColor: reflexDotColor }}
+                            aria-hidden="true"
+                          />
+                          {`${slotLabel} ${reflexDisplay}`}
+                        </span>
+                      </div>
+                      {(altLine || ctx.mcSummary) && (
+                        <div className="mt-1 font-ipa text-[11px] leading-snug text-ink-secondary tabular-nums">
+                          {altLine}
+                          {altLine && ctx.mcSummary ? " · " : ""}
+                          {ctx.mcSummary && (
+                            <span className="text-ink-muted">{ctx.mcSummary}</span>
+                          )}
+                        </div>
+                      )}
+                      {readings.length > 1 && (
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                          {readings.slice(1).map((reading, idx) => {
+                            const formatted = formatReadingByScheme(
+                              reading,
+                              ctx.scheme,
+                              dialect.tones,
+                            );
+                            const mark = readingMarkLabel(reading[6] ?? "", lang);
+                            return (
+                              <span
+                                key={`${idx}-${reading[0]}-${reading[1]}`}
+                                className="inline-flex items-center gap-1 rounded-md border border-paper-border/90 bg-paper-elevated/80 px-1.5 py-0.5 font-ipa text-[11.5px] font-medium leading-none text-ink-secondary tabular-nums"
+                              >
+                                <span>{formatted || "—"}</span>
+                                {mark && (
+                                  <span className="rounded-sm border border-ochre/25 bg-ochre-soft/70 px-0.5 text-[8.5px] font-semibold leading-tight text-ochre">
+                                    {mark}
+                                  </span>
+                                )}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+              </div>
+            </section>
+          );
+        })()}
+
         {/* Metadata, badges, coordinates & action buttons */}
         <div className="border-b border-paper-border/70 px-3.5 py-2.5 md:px-4 md:py-3">
           {/* Mobile compact location + inline coordinates (when no extra badges) */}

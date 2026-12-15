@@ -608,6 +608,7 @@ export function AtlasMap({
   hideCameraBar = false,
   isMobile = false,
   bottomOffsetPx = 0,
+  topOffsetPx = 0,
 }: AtlasMapProps): JSX.Element {
   const ui = t(lang);
 
@@ -620,6 +621,7 @@ export function AtlasMap({
   const [cursorHover, setCursorHover] = useState<CursorHover | null>(null);
   const [, setViewTick] = useState(0);
   const [activePreset, setActivePreset] = useState<RegionPresetKey | null>(null);
+  const [regionMenuOpen, setRegionMenuOpen] = useState(false);
 
   const pinned = pinnedSlugs ?? EMPTY_PINNED;
 
@@ -646,6 +648,12 @@ export function AtlasMap({
   useEffect(() => {
     hoveredSlugRef.current = hoveredSlug ?? null;
   }, [hoveredSlug]);
+
+  // Close the compact mobile region menu when leaving the phone char layout
+  // or when a dialect gets selected.
+  useEffect(() => {
+    if (!isMobile || !hideCameraBar || selectedSlug) setRegionMenuOpen(false);
+  }, [isMobile, hideCameraBar, selectedSlug]);
 
   /* ---------------------------------------------------------------- */
   /*  GeoJSON collections for dynamic overlays                        */
@@ -1224,10 +1232,8 @@ export function AtlasMap({
             </div>
           )}
           <div
-            className={[
-              "pointer-events-none absolute left-3 z-20 max-w-[calc(100%-24px)]",
-              hideCameraBar ? "top-2.5" : "top-[48px]",
-            ].join(" ")}
+            className="pointer-events-none absolute left-3 z-20 max-w-[calc(100%-24px)]"
+            style={{ top: topOffsetPx > 0 ? topOffsetPx : hideCameraBar ? 10 : 48 }}
           >
             {renderAttribution(
               "pointer-events-auto inline-block max-w-full rounded-full bg-paper-elevated/70 px-2 py-0.5 text-[9px] leading-relaxed tracking-wide text-ink-secondary backdrop-blur-sm",
@@ -1296,6 +1302,42 @@ export function AtlasMap({
         </div>
       )}
 
+      {/* Mobile char mode: compact floating region-preset menu beside the zoom stack */}
+      {!compact && isMobile && hideCameraBar && regionMenuOpen && (
+        <div
+          role="group"
+          aria-label={ui.tooltips.regionCamera}
+          className="atlas-panel animate-atlas-fade absolute z-20 flex flex-col gap-0.5 rounded-xl p-1 shadow-atlas"
+          style={{ bottom: (bottomOffsetPx || 68) + 10, right: 50 }}
+        >
+          {REGION_PRESETS.map((preset) => {
+            const active = activePreset === preset.key;
+            const label = lang === "en" ? REGION_SHORT_EN[preset.key] : preset.label_zh;
+            return (
+              <button
+                key={preset.key}
+                type="button"
+                onClick={() => {
+                  setActivePreset(preset.key);
+                  flyTo(preset.lon, preset.lat, preset.zoom);
+                  setRegionMenuOpen(false);
+                }}
+                title={lang === "en" ? preset.label_en : preset.label_zh}
+                aria-pressed={active}
+                className={[
+                  "h-7 whitespace-nowrap rounded-lg border px-2.5 text-left text-[11px] font-medium transition-colors duration-150",
+                  active
+                    ? "border-seal/40 bg-seal-soft/75 text-seal"
+                    : "border-transparent text-ink-secondary hover:bg-paper-warm/75 hover:text-ink",
+                ].join(" ")}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {/* Bottom-right: custom warm-paper zoom controls (shifts smoothly left of open Inspector) */}
       <div
         className={[
@@ -1347,14 +1389,27 @@ export function AtlasMap({
         <button
           type="button"
           onClick={() => {
+            if (isMobile && hideCameraBar) {
+              setRegionMenuOpen((prev) => !prev);
+              return;
+            }
             const map = mapRef.current;
             if (map) map.easeTo({ bearing: 0, pitch: 0, duration: 400 });
           }}
-          title={ui.tooltips.resetNorth}
-          aria-label={ui.tooltips.resetNorth}
+          title={
+            isMobile && hideCameraBar ? ui.tooltips.regionCamera : ui.tooltips.resetNorth
+          }
+          aria-label={
+            isMobile && hideCameraBar ? ui.tooltips.regionCamera : ui.tooltips.resetNorth
+          }
+          aria-expanded={isMobile && hideCameraBar ? regionMenuOpen : undefined}
+          aria-pressed={isMobile && hideCameraBar ? regionMenuOpen : undefined}
           className={[
-            "grid place-items-center text-ink-secondary transition-colors hover:bg-paper-warm/80 hover:text-seal",
+            "grid place-items-center transition-colors",
             compact ? "h-7 w-7" : isMobile ? "h-8 w-8" : "h-9 w-9",
+            isMobile && hideCameraBar && regionMenuOpen
+              ? "bg-seal-soft/70 text-seal"
+              : "text-ink-secondary hover:bg-paper-warm/80 hover:text-seal",
           ].join(" ")}
         >
           <Compass size={compact ? 14 : isMobile ? 15 : 16} strokeWidth={1.9} aria-hidden="true" />

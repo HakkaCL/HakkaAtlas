@@ -69,12 +69,16 @@ import { TopBar } from "./components/TopBar";
 import { MobileBottomNav } from "./components/MobileBottomNav";
 import { AtlasMap } from "./components/AtlasMap";
 import { DialectInspector } from "./components/DialectInspector";
+import type { ActiveCharContext } from "./components/DialectInspector";
 import { ComparatorDrawer } from "./components/ComparatorDrawer";
 import {
   CharMapPanel,
+  computeCharLegendModel,
   reflexKeyFor,
   scopeDialectsFor,
 } from "./components/modes/CharMapPanel";
+import type { CharLegendModel } from "./components/modes/CharMapPanel";
+import { MobileCharOverlay } from "./components/modes/MobileCharOverlay";
 import { IsoglossPanel } from "./components/modes/IsoglossPanel";
 import { PhylogenyPanel } from "./components/modes/PhylogenyPanel";
 import type { PhylogenySubMode } from "./components/modes/PhylogenyPanel";
@@ -667,6 +671,66 @@ export function App(): JSX.Element {
     lang,
   ]);
 
+  // Shared legend/count model for Mode 1 (same scoped dialects, reflex keys and
+  // colour assignment as charMapLayer so mobile legend pills match map dots).
+  const charLegendModel = useMemo<CharLegendModel>(() => {
+    if (!data || mode !== "char") return { legend: [], total: 0 };
+    const entryLoaded = charEntryState?.char === selectedChar;
+    const entry = entryLoaded ? (charEntryState?.entry ?? null) : null;
+    const scoped = scopeDialectsFor(data.dialects, charScope, charIncludeHistorical);
+    return computeCharLegendModel(entry, scoped, charSlot, charScheme);
+  }, [
+    data,
+    mode,
+    charEntryState,
+    selectedChar,
+    charScope,
+    charIncludeHistorical,
+    charSlot,
+    charScheme,
+  ]);
+
+  // Reading spotlight context for DialectInspector in Mode 1.
+  const activeCharContext = useMemo<ActiveCharContext | null>(() => {
+    if (mode !== "char" || !selectedDialect || !selectedChar) return null;
+    const entryLoaded = charEntryState?.char === selectedChar;
+    const entry = entryLoaded ? (charEntryState?.entry ?? null) : null;
+    const readings = entry?.r[selectedDialect.slug] ?? [];
+    const primary = readings[0] ?? null;
+    const reflexKey = primary
+      ? reflexKeyFor(primary, charSlot, charScheme, selectedDialect.tones)
+      : null;
+    let reflexColor: string | null = null;
+    if (reflexKey !== null) {
+      const direct = charLegendModel.legend.find((row) => row.key === reflexKey);
+      const other = charLegendModel.legend.find((row) => row.key === OTHER_BUCKET_KEY);
+      reflexColor = direct?.color ?? other?.color ?? OTHER_BUCKET_COLOR;
+    }
+    const mcSummary =
+      data?.charIndex.chars[selectedChar]?.[2]?.trim() ||
+      entry?.mc?.[0]?.mc_pos ||
+      undefined;
+    return {
+      char: selectedChar,
+      mcSummary,
+      readings,
+      scheme: charScheme,
+      slot: charSlot,
+      reflexKey,
+      reflexColor,
+    };
+  }, [
+    mode,
+    selectedDialect,
+    selectedChar,
+    charEntryState,
+    charSlot,
+    charScheme,
+    charMapLayer,
+    charLegendModel,
+    data,
+  ]);
+
   /* --------------------------- Mode 2 layers -------------------------- */
   const isoMapLayer = useMemo<IsoMapLayerData>(() => {
     if (!data || mode !== "isogloss") return { points: NO_POINTS, polygons: NO_POLYGONS };
@@ -1161,6 +1225,18 @@ export function App(): JSX.Element {
     [isMobile]
   );
 
+  const handleCharSlotChange = useCallback((next: CharSlot): void => {
+    setCharSlot(next);
+    setActiveReflex(null);
+    setHoveredReflex(null);
+  }, []);
+
+  const handleCharSchemeChange = useCallback((next: DisplayScheme): void => {
+    setCharScheme(next);
+    setActiveReflex(null);
+    setHoveredReflex(null);
+  }, []);
+
   const handleTogglePin = useCallback((slug: string): void => {
     setPinnedSlugs((prev) => {
       if (prev.includes(slug)) return prev.filter((s) => s !== slug);
@@ -1317,8 +1393,6 @@ export function App(): JSX.Element {
     : undefined;
 
   /* ---- Mobile peek-bar summaries ---------------------------------- */
-  const peekCharMeta = data.charIndex.chars[selectedChar] ?? null;
-  const peekAttestedCount = peekCharMeta ? peekCharMeta[1] : 0;
   const activeFeature =
     data.mcFeatures.find((f) => f.id === isoFeatureId) ?? data.mcFeatures[0] ?? null;
   const isoActiveLabel =
@@ -1375,9 +1449,9 @@ export function App(): JSX.Element {
           onSelectChar={handleSelectChar}
           entry={charEntryForPanel}
           slot={charSlot}
-          onSlotChange={setCharSlot}
+          onSlotChange={handleCharSlotChange}
           scheme={charScheme}
-          onSchemeChange={setCharScheme}
+          onSchemeChange={handleCharSchemeChange}
           scope={charScope}
           onScopeChange={setCharScope}
           includeHistorical={charIncludeHistorical}
@@ -1388,6 +1462,7 @@ export function App(): JSX.Element {
           onActiveReflexChange={setActiveReflex}
           hoveredReflex={hoveredReflex}
           onHoverReflex={setHoveredReflex}
+          onMobileAutoClose={isMobile ? () => setMobileSheetOpen(false) : undefined}
         />
       )}
       {mode === "isogloss" && (
@@ -1520,9 +1595,27 @@ export function App(): JSX.Element {
                 !isMobile && leftRailOpen ? (mode === "surprisal" ? 402 : 360) : 0
               }
               rightOffsetPx={!isMobile && selectedDialect ? 400 : 0}
-              hideCameraBar={comparatorOpen}
+              hideCameraBar={comparatorOpen || (isMobile && mode === "char")}
               isMobile={isMobile}
-              bottomOffsetPx={isMobile ? 78 : 0}
+              bottomOffsetPx={
+                isMobile
+                  ? mode === "char" &&
+                    !selectedDialect &&
+                    !mobileSheetOpen &&
+                    !comparatorOpen
+                    ? 126
+                    : 78
+                  : 0
+              }
+              topOffsetPx={
+                isMobile &&
+                mode === "char" &&
+                !selectedDialect &&
+                !mobileSheetOpen &&
+                !comparatorOpen
+                  ? 86
+                  : 0
+              }
             />
           </div>
 
@@ -1559,8 +1652,38 @@ export function App(): JSX.Element {
             </button>
           ))}
 
-          {/* Mobile: Apple-Maps-style peek bar (hidden while inspector / comparator open) */}
-          {isMobile && !mobileSheetOpen && !selectedDialect && !comparatorOpen && (
+          {/* Mobile Mode 1: direct search/slot bar + live interactive legend dock */}
+          {isMobile &&
+            mode === "char" &&
+            !mobileSheetOpen &&
+            !selectedDialect &&
+            !comparatorOpen && (
+              <MobileCharOverlay
+                lang={lang}
+                charIndex={data.charIndex}
+                selectedChar={selectedChar}
+                entryLoading={!charEntryState || charEntryState.char !== selectedChar}
+                slot={charSlot}
+                onSlotChange={handleCharSlotChange}
+                scheme={charScheme}
+                onSchemeChange={handleCharSchemeChange}
+                scope={charScope}
+                includeHistorical={charIncludeHistorical}
+                showCoreLabels={showCoreLabels}
+                activeReflex={activeReflex}
+                onActiveReflexChange={setActiveReflex}
+                legendModel={charLegendModel}
+                onSelectChar={handleSelectChar}
+                onOpenSheet={() => setMobileSheetOpen(true)}
+              />
+            )}
+
+          {/* Mobile: Apple-Maps-style peek bar for other modes (hidden while inspector / comparator open) */}
+          {isMobile &&
+            mode !== "char" &&
+            !mobileSheetOpen &&
+            !selectedDialect &&
+            !comparatorOpen && (
             <button
               type="button"
               onClick={() => setMobileSheetOpen(true)}
@@ -1573,22 +1696,6 @@ export function App(): JSX.Element {
                 className="mx-auto mb-1.5 block h-1 w-9 rounded-full bg-paper-borderStrong/65"
               />
               <span className="flex items-center gap-2.5">
-                {mode === "char" && (
-                  <>
-                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-paper-border bg-paper font-serif text-[24px] font-semibold leading-none text-ink">
-                      {selectedChar || "—"}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-serif text-[13.5px] font-semibold leading-tight text-ink">
-                        {ui.modes.char.label}
-                      </span>
-                      <span className="mt-0.5 block truncate font-ipa text-[10.5px] tabular-nums text-ink-secondary">
-                        {ui.slots[charSlot].label} · {ui.schemes[charScheme].label} ·{" "}
-                        {peekAttestedCount} {ui.common.points}
-                      </span>
-                    </span>
-                  </>
-                )}
                 {mode === "isogloss" && (
                   <>
                     <span className="grid h-10 min-w-[52px] shrink-0 place-items-center rounded-xl border border-paper-border bg-paper px-2 font-mono text-[10.5px] font-semibold text-indigoAtlas">
@@ -1725,6 +1832,7 @@ export function App(): JSX.Element {
               onSelectDialect={handleSelectInspectorDialect}
               onFocusPhylogeny={handleFocusPhylogeny}
               onClose={() => setSelectedSlug(null)}
+              activeCharContext={activeCharContext}
             />
           )}
 
