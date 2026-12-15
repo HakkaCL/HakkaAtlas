@@ -54,6 +54,7 @@ import {
   subgroupColor,
 } from "./utils/colors";
 import { REGION_PRESET_BY_KEY, computeConvexHull } from "./utils/geo";
+import { applyDialectPointPriority } from "./utils/dialects";
 import {
   getPairwiseDistance,
   loadCharIndex,
@@ -379,7 +380,7 @@ export function App(): JSX.Element {
   const [charScheme, setCharScheme] = useState<DisplayScheme>("ipa");
   const [charScope, setCharScope] = useState<CharScope>("all");
   const [charIncludeHistorical, setCharIncludeHistorical] = useState(false);
-  const [showCoreLabels, setShowCoreLabels] = useState(false);
+  const [showPlaceLabels, setShowPlaceLabels] = useState(true);
   const [activeReflex, setActiveReflex] = useState<string | null>(null);
   const [hoveredReflex, setHoveredReflex] = useState<string | null>(null);
   const [charEntryState, setCharEntryState] = useState<{
@@ -1369,6 +1370,21 @@ export function App(): JSX.Element {
     [handlePhySubModeChange]
   );
 
+  // Curated dialect tiers outrank co-located MCPDict points when the map
+  // hit-tests or paints overlapping markers (see utils/dialects.ts).
+  const prioritizedMapPoints = useMemo<MapPointDatum[]>(() => {
+    if (!data || mode === "diachrony") return NO_POINTS;
+    const raw =
+      mode === "char"
+        ? charMapLayer.points
+        : mode === "isogloss"
+          ? isoMapLayer.points
+          : mode === "phylogeny"
+            ? phyMapLayer.points
+            : surpMapLayer;
+    return applyDialectPointPriority(raw, data.dialects);
+  }, [data, mode, charMapLayer, isoMapLayer, phyMapLayer, surpMapLayer]);
+
   /* --------------------------- Early returns -------------------------- */
   if (loadError) {
     return <LoadErrorView lang={lang} message={loadError} />;
@@ -1378,16 +1394,7 @@ export function App(): JSX.Element {
   }
 
   const ui = t(lang);
-  const isMapMode = mode !== "diachrony";
-  const mapPoints = isMapMode
-    ? mode === "char"
-      ? charMapLayer.points
-      : mode === "isogloss"
-        ? isoMapLayer.points
-        : mode === "phylogeny"
-          ? phyMapLayer.points
-          : surpMapLayer
-    : NO_POINTS;
+  const mapPoints = prioritizedMapPoints;
   const mapArcs = mode === "phylogeny" ? phyMapLayer.arcs : NO_ARCS;
   const mapPolygons = mode === "isogloss" ? isoMapLayer.polygons : NO_POLYGONS;
   const charEntryForPanel =
@@ -1467,8 +1474,8 @@ export function App(): JSX.Element {
           onScopeChange={setCharScope}
           includeHistorical={charIncludeHistorical}
           onIncludeHistoricalChange={setCharIncludeHistorical}
-          showCoreLabels={showCoreLabels}
-          onShowCoreLabelsChange={setShowCoreLabels}
+          showPlaceLabels={showPlaceLabels}
+          onShowPlaceLabelsChange={setShowPlaceLabels}
           activeReflex={activeReflex}
           onActiveReflexChange={setActiveReflex}
           hoveredReflex={hoveredReflex}
@@ -1490,8 +1497,8 @@ export function App(): JSX.Element {
           onHoverState={setIsoHoveredState}
           showHull={isoShowHull}
           onShowHullChange={setIsoShowHull}
-          showCoreLabels={showCoreLabels}
-          onShowCoreLabelsChange={setShowCoreLabels}
+          showPlaceLabels={showPlaceLabels}
+          onShowPlaceLabelsChange={setShowPlaceLabels}
         />
       )}
       {mode === "phylogeny" && (
@@ -1600,7 +1607,8 @@ export function App(): JSX.Element {
               hoveredSlug={hoveredSlug}
               pinnedSlugs={pinnedSlugs}
               basemap={basemap}
-              showCoreLabels={mode === "char" || mode === "isogloss" ? showCoreLabels : false}
+              showPlaceLabels={showPlaceLabels}
+              onShowPlaceLabelsChange={setShowPlaceLabels}
               lang={lang}
               flyToTarget={flyToTarget}
               onSelectDialect={handleSelectDialect}
@@ -1684,7 +1692,6 @@ export function App(): JSX.Element {
                 onSchemeChange={handleCharSchemeChange}
                 scope={charScope}
                 includeHistorical={charIncludeHistorical}
-                showCoreLabels={showCoreLabels}
                 activeReflex={activeReflex}
                 onActiveReflexChange={setActiveReflex}
                 legendModel={charLegendModel}

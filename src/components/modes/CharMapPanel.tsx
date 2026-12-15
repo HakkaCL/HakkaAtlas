@@ -42,8 +42,8 @@ export interface CharMapPanelProps {
   onScopeChange?: (scope: CharScope) => void;
   includeHistorical?: boolean;
   onIncludeHistoricalChange?: (value: boolean) => void;
-  showCoreLabels?: boolean;
-  onShowCoreLabelsChange?: (value: boolean) => void;
+  showPlaceLabels?: boolean;
+  onShowPlaceLabelsChange?: (value: boolean) => void;
   activeReflex?: string | null;
   onActiveReflexChange?: (key: string | null) => void;
   hoveredReflex?: string | null;
@@ -197,8 +197,8 @@ export function CharMapPanel({
   onScopeChange,
   includeHistorical: includeHistoricalProp,
   onIncludeHistoricalChange,
-  showCoreLabels: showCoreLabelsProp,
-  onShowCoreLabelsChange,
+  showPlaceLabels: showPlaceLabelsProp,
+  onShowPlaceLabelsChange,
   activeReflex: activeReflexProp,
   onActiveReflexChange,
   hoveredReflex: hoveredReflexProp,
@@ -212,7 +212,7 @@ export function CharMapPanel({
   const [localScheme, setLocalScheme] = useState<DisplayScheme>("ipa");
   const [localScope, setLocalScope] = useState<CharScope>("all");
   const [localHistorical, setLocalHistorical] = useState<boolean>(false);
-  const [localCoreLabels, setLocalCoreLabels] = useState<boolean>(false);
+  const [localPlaceLabels, setLocalPlaceLabels] = useState<boolean>(true);
   const [localActiveReflex, setLocalActiveReflex] = useState<string | null>(null);
   const [localHoverReflex, setLocalHoverReflex] = useState<string | null>(null);
 
@@ -220,7 +220,7 @@ export function CharMapPanel({
   const scheme = schemeProp ?? localScheme;
   const scope = scopeProp ?? localScope;
   const includeHistorical = includeHistoricalProp ?? localHistorical;
-  const showCoreLabels = showCoreLabelsProp ?? localCoreLabels;
+  const showPlaceLabels = showPlaceLabelsProp ?? localPlaceLabels;
   const activeReflex = activeReflexProp ?? localActiveReflex;
   const hoveredReflex = hoveredReflexProp ?? localHoverReflex;
 
@@ -240,9 +240,9 @@ export function CharMapPanel({
     if (includeHistoricalProp === undefined) setLocalHistorical(next);
     onIncludeHistoricalChange?.(next);
   };
-  const setCoreLabels = (next: boolean) => {
-    if (showCoreLabelsProp === undefined) setLocalCoreLabels(next);
-    onShowCoreLabelsChange?.(next);
+  const setPlaceLabels = (next: boolean) => {
+    if (showPlaceLabelsProp === undefined) setLocalPlaceLabels(next);
+    onShowPlaceLabelsChange?.(next);
   };
   const setActiveReflex = (next: string | null) => {
     if (activeReflexProp === undefined) setLocalActiveReflex(next);
@@ -660,9 +660,9 @@ export function CharMapPanel({
               onChange={setHistorical}
             />
             <ToggleChip
-              label={ui.charMap.toggleCoreLabels}
-              checked={showCoreLabels}
-              onChange={setCoreLabels}
+              label={ui.charMap.togglePlaceLabels}
+              checked={showPlaceLabels}
+              onChange={setPlaceLabels}
             />
           </div>
         </section>

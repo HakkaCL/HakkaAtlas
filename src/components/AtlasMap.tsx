@@ -6,11 +6,10 @@ import type {
   LayerSpecification,
   MapLayerMouseEvent,
   MapLibreMap,
-  Marker as MapLibreMarker,
   StyleSpecification,
 } from "maplibre-gl";
-import type { FeatureCollection, LineString, Point, Polygon } from "geojson";
-import { Compass, Minus, Plus } from "lucide-react";
+import type { FeatureCollection, LineString, Polygon } from "geojson";
+import { Compass, Minus, Plus, Type } from "lucide-react";
 import type {
   AtlasMapHandle,
   AtlasMapProps,
@@ -21,7 +20,7 @@ import type {
   MapPolygonDatum,
   RegionPresetKey,
 } from "../types/atlas";
-import { t } from "../i18n/strings";
+import { pickLang, t } from "../i18n/strings";
 import {
   GEOGRAPHIC_WATERMARKS,
   REGION_PRESETS,
@@ -31,6 +30,7 @@ import {
   downloadBlob,
 } from "../utils/geo";
 import { withAlpha } from "../utils/colors";
+import { buildPointsCollection } from "../utils/mapPoints";
 
 /* ------------------------------------------------------------------ */
 /*  Constants                                                          */
@@ -117,29 +117,6 @@ const REGION_SHORT_EN: Record<RegionPresetKey, string> = {
   islands: "Islands",
   nanyang: "Nanyang",
 };
-
-interface CoreLandmark {
-  slug: string;
-  label_zh: string;
-  label_en: string;
-  priority: number;
-}
-
-/** Curated core dialect landmarks (priority order, highest first). */
-const CORE_LANDMARKS: CoreLandmark[] = [
-  { slug: "meixian", label_zh: "梅縣", label_en: "Meixian", priority: 10 },
-  { slug: "tw-sixian", label_zh: "臺灣四縣", label_en: "Taiwan Sixian", priority: 9 },
-  { slug: "huiyang", label_zh: "惠陽", label_en: "Huiyang", priority: 8 },
-  { slug: "changting", label_zh: "長汀", label_en: "Changting", priority: 8 },
-  { slug: "tw-hailu", label_zh: "臺灣海陸", label_en: "Taiwan Hailu", priority: 8 },
-  { slug: "hongkong-newterritories", label_zh: "香港新界", label_en: "HK New Territories", priority: 7 },
-  { slug: "mcp:成都龍潭", label_zh: "成都龍潭", label_en: "Chengdu Longtan", priority: 7 },
-  { slug: "tw-dabu", label_zh: "臺灣大埔", label_en: "Taiwan Dabu", priority: 6 },
-  { slug: "tw-nansixian", label_zh: "臺灣南四縣", label_en: "Taiwan South Sixian", priority: 6 },
-  { slug: "xingning", label_zh: "興寧", label_en: "Xingning", priority: 5 },
-  { slug: "wuhua", label_zh: "五華", label_en: "Wuhua", priority: 5 },
-  { slug: "shenzhen-baoan", label_zh: "深圳寶安", label_en: "Shenzhen Bao'an", priority: 5 },
-];
 
 /* ------------------------------------------------------------------ */
 /*  Base style (editorial vector layers + dormant modern raster)       */
@@ -386,6 +363,51 @@ const POINT_LAYER: LayerSpecification = {
   },
 };
 
+/**
+ * Place-name labels live in the WebGL symbol layer so MapLibre's own
+ * collision detection declutters them as the camera moves, and so the same
+ * labels are captured by getCanvas() when the atlas is exported as PNG.
+ * Curated tiers arrive with a larger sortKey, so they win label placement
+ * over co-located MCPDict corpus points.
+ */
+const PLACE_LABEL_LAYER: LayerSpecification = {
+  id: "dialect-place-labels",
+  type: "symbol",
+  source: "dialect-points",
+  filter: ["!=", ["get", "label"], ""],
+  layout: {
+    "text-field": ["get", "label"],
+    "text-font": ["Noto Serif TC", "Songti TC", "sans-serif"],
+    "text-size": [
+      "interpolate",
+      ["linear"],
+      ["zoom"],
+      3.5,
+      9,
+      5.8,
+      10.5,
+      8,
+      11.5,
+      11,
+      13,
+    ],
+    "text-anchor": "top",
+    "text-offset": [0, 0.45],
+    "text-padding": 1.5,
+    "text-max-width": 9,
+    "text-line-height": 1.1,
+    "text-allow-overlap": false,
+    "text-ignore-placement": false,
+    "symbol-sort-key": ["-", 1000, ["get", "sortKey"]],
+  },
+  paint: {
+    "text-color": "#26323D",
+    "text-halo-color": "rgba(251, 249, 244, 0.96)",
+    "text-halo-width": 1.6,
+    "text-halo-blur": 0.35,
+  },
+};
+
 const OVERLAY_LAYERS: LayerSpecification[] = [
   ISOGLOSS_FILL_LAYER,
   ISOGLOSS_LINE_LAYER,
@@ -393,6 +415,7 @@ const OVERLAY_LAYERS: LayerSpecification[] = [
   ARC_LINE_LAYER,
   POINT_RING_LAYER,
   POINT_LAYER,
+  PLACE_LABEL_LAYER,
 ];
 
 /* ------------------------------------------------------------------ */
@@ -412,83 +435,6 @@ const EMPTY_POLYGONS_FC: FeatureCollection<Polygon> = {
   type: "FeatureCollection",
   features: [],
 };
-
-interface PointFeatureProps {
-  slug: string;
-  color: string;
-  baseRadius: number;
-  ringRadius: number;
-  opacity: number;
-  strokeColor: string;
-  strokeWidth: number;
-  isSelected: boolean;
-  isHovered: boolean;
-  isPinned: boolean;
-  isHighlighted: boolean;
-  sortKey: number;
-  label: string;
-  categoryKey: string;
-}
-
-function buildPointsCollection(
-  points: MapPointDatum[],
-  selectedSlug: string | null | undefined,
-  hoveredSlug: string | null | undefined,
-  pinnedSlugs: string[],
-): FeatureCollection<Point> {
-  const pinned = new Set(pinnedSlugs);
-  const features = points.map((p) => {
-    const isSelected = selectedSlug != null && p.slug === selectedSlug;
-    const isHovered = hoveredSlug != null && p.slug === hoveredSlug;
-    const isPinned = pinned.has(p.slug);
-    const isHighlighted = Boolean(p.isHighlighted);
-
-    let boost = 1;
-    if (isSelected) boost = 1.55;
-    else if (isHovered) boost = 1.38;
-    else if (isPinned) boost = 1.22;
-    else if (isHighlighted) boost = 1.15;
-
-    const rawRadius = Math.max(2.8, p.radius ?? 5.2);
-    const baseRadius = rawRadius * boost;
-    const ringRadius = baseRadius + 4.2;
-
-    let boostPriority = 0;
-    if (isSelected) boostPriority = 400;
-    else if (isHovered) boostPriority = 500;
-    else if (isPinned) boostPriority = 300;
-    else if (isHighlighted) boostPriority = 200;
-
-    let opacity = p.opacity ?? 1;
-    if (isSelected || isHovered || isPinned) {
-      opacity = Math.max(opacity, 0.96);
-    }
-
-    const props: PointFeatureProps = {
-      slug: p.slug,
-      color: p.color,
-      baseRadius,
-      ringRadius,
-      opacity,
-      strokeColor: p.strokeColor ?? "#FBF9F4",
-      strokeWidth: p.strokeWidth ?? 1.5,
-      isSelected,
-      isHovered,
-      isPinned,
-      isHighlighted,
-      sortKey: boostPriority + rawRadius,
-      label: p.label ?? "",
-      categoryKey: p.categoryKey ?? "",
-    };
-    return {
-      type: "Feature" as const,
-      id: p.slug,
-      geometry: { type: "Point" as const, coordinates: [p.lon, p.lat] },
-      properties: props,
-    };
-  });
-  return { type: "FeatureCollection", features };
-}
 
 function buildArcsCollection(arcs: MapArcDatum[]): FeatureCollection<LineString> {
   const features = arcs.map((arc) => ({
@@ -582,12 +528,6 @@ interface CursorHover {
   y: number;
 }
 
-interface CoreMarkerEntry {
-  slug: string;
-  el: HTMLDivElement;
-  priority: number;
-}
-
 export function AtlasMap({
   points,
   arcs,
@@ -596,7 +536,8 @@ export function AtlasMap({
   hoveredSlug,
   pinnedSlugs,
   basemap,
-  showCoreLabels = false,
+  showPlaceLabels = true,
+  onShowPlaceLabelsChange,
   lang,
   flyToTarget,
   onSelectDialect,
@@ -632,18 +573,17 @@ export function AtlasMap({
   const flyToTargetRef = useRef(flyToTarget);
   const onSelectRef = useRef(onSelectDialect);
   const onHoverRef = useRef(onHoverDialect);
+  const showPlaceLabelsRef = useRef(showPlaceLabels);
   basemapRef.current = basemap;
   langRef.current = lang;
   compactRef.current = compact;
   flyToTargetRef.current = flyToTarget;
   onSelectRef.current = onSelectDialect;
   onHoverRef.current = onHoverDialect;
+  showPlaceLabelsRef.current = showPlaceLabels;
 
   const hoveredSlugRef = useRef<string | null>(hoveredSlug ?? null);
   const cursorSlugRef = useRef<string | null>(null);
-  const coreMarkersRef = useRef<CoreMarkerEntry[]>([]);
-  const coreMarkerObjsRef = useRef<MapLibreMarker[]>([]);
-  const declutterCoreRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     hoveredSlugRef.current = hoveredSlug ?? null;
@@ -755,7 +695,6 @@ export function AtlasMap({
       if (rafId !== null) return;
       rafId = window.requestAnimationFrame(() => {
         rafId = null;
-        declutterCoreRef.current?.();
         if (hoveredSlugRef.current && !cursorSlugRef.current) {
           setViewTick((v) => v + 1);
         }
@@ -770,11 +709,19 @@ export function AtlasMap({
       for (const layer of OVERLAY_LAYERS) {
         map.addLayer(layer);
       }
+      map.setLayoutProperty(
+        PLACE_LABEL_LAYER.id,
+        "visibility",
+        showPlaceLabelsRef.current ? "visible" : "none",
+      );
       applyBasemapTheme(map, basemapRef.current, compactRef.current);
 
       map.on("mousemove", "dialect-points", handlePointMove);
       map.on("mouseleave", "dialect-points", handlePointLeave);
       map.on("click", "dialect-points", handlePointClick);
+      // The label is a larger click target than its tiny marker; use the same
+      // selection handler so clicking a place name opens that dialect too.
+      map.on("click", "dialect-place-labels", handlePointClick);
 
       setLoaded(true);
     });
@@ -929,96 +876,18 @@ export function AtlasMap({
   }, [loaded, lang, compact]);
 
   /* ---------------------------------------------------------------- */
-  /*  Core dialect landmark labels (with greedy overlap declutter)    */
+  /*  Toggle the canvas-rendered place-name symbol layer              */
   /* ---------------------------------------------------------------- */
 
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !loaded) return;
-
-    for (const marker of coreMarkerObjsRef.current) marker.remove();
-    coreMarkerObjsRef.current = [];
-    coreMarkersRef.current = [];
-    declutterCoreRef.current = null;
-
-    if (!showCoreLabels || compact) return;
-
-    const pointBySlug = new Map<string, MapPointDatum>();
-    for (const p of points) pointBySlug.set(p.slug, p);
-
-    const entries: CoreMarkerEntry[] = [];
-    const markerObjs: MapLibreMarker[] = [];
-
-    for (const lm of CORE_LANDMARKS) {
-      const point = pointBySlug.get(lm.slug);
-      if (!point) continue;
-      const el = document.createElement("div");
-      el.className = `atlas-core-label${lang === "en" ? " atlas-core-label--en" : ""}`;
-      el.textContent = lang === "en" ? lm.label_en : lm.label_zh;
-      el.setAttribute("aria-hidden", "true");
-      el.style.opacity = "0";
-      const marker = new maplibregl.Marker({
-        element: el,
-        anchor: "bottom",
-        offset: [0, -8],
-      })
-        .setLngLat([point.lon, point.lat])
-        .addTo(map);
-      markerObjs.push(marker);
-      entries.push({ slug: lm.slug, el, priority: lm.priority });
-    }
-
-    coreMarkerObjsRef.current = markerObjs;
-    coreMarkersRef.current = entries;
-
-    const declutter = () => {
-      const container = containerRef.current;
-      if (!container || entries.length === 0) return;
-      const cw = container.clientWidth;
-      const ch = container.clientHeight;
-      const cRect = container.getBoundingClientRect();
-      const placed: Array<{ l: number; t: number; r: number; b: number }> = [];
-
-      for (const entry of entries) {
-        const rect = entry.el.getBoundingClientRect();
-        const w = rect.width;
-        const h = rect.height;
-        if (!w || !h) {
-          entry.el.style.opacity = "0";
-          continue;
-        }
-        const l = rect.left - cRect.left;
-        const t = rect.top - cRect.top;
-        const r = l + w;
-        const b = t + h;
-        const inside = r > 6 && l < cw - 6 && b > 6 && t < ch - 6;
-        if (!inside) {
-          entry.el.style.opacity = "0";
-          continue;
-        }
-        const overlaps = placed.some(
-          (p) => !(r + 4 < p.l || l - 4 > p.r || b + 4 < p.t || t - 4 > p.b),
-        );
-        if (overlaps) {
-          entry.el.style.opacity = "0";
-          continue;
-        }
-        entry.el.style.opacity = "1";
-        placed.push({ l, t, r, b });
-      }
-    };
-
-    declutterCoreRef.current = declutter;
-    const raf = window.requestAnimationFrame(declutter);
-
-    return () => {
-      window.cancelAnimationFrame(raf);
-      for (const marker of markerObjs) marker.remove();
-      coreMarkerObjsRef.current = [];
-      coreMarkersRef.current = [];
-      declutterCoreRef.current = null;
-    };
-  }, [loaded, showCoreLabels, compact, points, lang]);
+    map.setLayoutProperty(
+      PLACE_LABEL_LAYER.id,
+      "visibility",
+      showPlaceLabels ? "visible" : "none",
+    );
+  }, [loaded, showPlaceLabels]);
 
   /* ---------------------------------------------------------------- */
   /*  Tooltip positioning (cursor-tracking or projected external)     */
@@ -1414,6 +1283,32 @@ export function AtlasMap({
         >
           <Compass size={compact ? 14 : isMobile ? 15 : 16} strokeWidth={1.9} aria-hidden="true" />
         </button>
+        {onShowPlaceLabelsChange && !compact && (
+          <button
+            type="button"
+            onClick={() => onShowPlaceLabelsChange(!showPlaceLabels)}
+            title={
+              showPlaceLabels
+                ? pickLang(lang, "隱藏地名", "Hide place names")
+                : pickLang(lang, "顯示地名", "Show place names")
+            }
+            aria-label={
+              showPlaceLabels
+                ? pickLang(lang, "隱藏地名", "Hide place names")
+                : pickLang(lang, "顯示地名", "Show place names")
+            }
+            aria-pressed={showPlaceLabels}
+            className={[
+              "grid place-items-center transition-colors",
+              compact ? "h-7 w-7" : isMobile ? "h-8 w-8" : "h-9 w-9",
+              showPlaceLabels
+                ? "bg-seal-soft/60 text-seal hover:bg-seal-soft/80"
+                : "text-ink-secondary hover:bg-paper-warm/80 hover:text-ink",
+            ].join(" ")}
+          >
+            <Type size={compact ? 14 : isMobile ? 15 : 16} strokeWidth={1.9} aria-hidden="true" />
+          </button>
+        )}
       </div>
     </div>
   );

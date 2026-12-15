@@ -35,7 +35,6 @@ export interface MobileCharOverlayProps {
   onSchemeChange: (scheme: DisplayScheme) => void;
   scope: CharScope;
   includeHistorical: boolean;
-  showCoreLabels: boolean;
   activeReflex: string | null;
   onActiveReflexChange: (key: string | null) => void;
   /** Shared legend/count model computed with the exact map-layer reflex logic. */
@@ -111,7 +110,6 @@ export function MobileCharOverlay({
   onSchemeChange,
   scope,
   includeHistorical,
-  showCoreLabels,
   activeReflex,
   onActiveReflexChange,
   legendModel,
@@ -194,8 +192,7 @@ export function MobileCharOverlay({
     onSelectChar(char, defaultSlot);
   };
 
-  const hasActiveFilter =
-    scope !== "all" || includeHistorical || showCoreLabels;
+  const hasActiveFilter = scope !== "all" || includeHistorical;
   const nextScheme = nextSchemeFor(scheme);
   const schemeLabel = schemeShortLabel(scheme, lang);
   const mcBadgeShort = charIndex.chars[selectedChar]?.[2]?.trim() ?? "";

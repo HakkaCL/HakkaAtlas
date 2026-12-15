@@ -74,7 +74,7 @@ export interface UiStrings {
     schemeTitle: string;
     scopeTitle: string;
     toggleHistorical: string;
-    toggleCoreLabels: string;
+    togglePlaceLabels: string;
     legendTitle: string;
     legendHint: string;
     legendOther: string;
@@ -91,7 +91,7 @@ export interface UiStrings {
     stateDistribution: string;
     mcCondition: string;
     hullToggle: string;
-    coreLabelsToggle: string;
+    placeLabelsToggle: string;
     stateLegend: string;
     dominantReflex: string;
     dialectCount: string;
@@ -511,7 +511,7 @@ const ZH: UiStrings = {
     schemeTitle: "記音方案",
     scopeTitle: "方言範圍",
     toggleHistorical: "疊加歷史斷面 (4)",
-    toggleCoreLabels: "顯示核心地標",
+    togglePlaceLabels: "顯示地名",
     legendTitle: "音類圖例",
     legendHint: "點擊隔離音類，再次點擊取消；懸停可預覽",
     legendOther: "其他 / Other",
@@ -528,7 +528,7 @@ const ZH: UiStrings = {
     stateDistribution: "現代方言狀態分佈",
     mcCondition: "中古條件",
     hullToggle: "疊加同言線區域輪廓",
-    coreLabelsToggle: "顯示核心地標",
+    placeLabelsToggle: "顯示地名",
     stateLegend: "狀態圖例 · 點擊隔離",
     dominantReflex: "主流反射",
     dialectCount: "{n} 個方言點",
@@ -956,7 +956,7 @@ const EN: UiStrings = {
     schemeTitle: "Display Scheme",
     scopeTitle: "Scope",
     toggleHistorical: "Overlay historical strata (4)",
-    toggleCoreLabels: "Show core landmarks",
+    togglePlaceLabels: "Show place names",
     legendTitle: "Reflex Legend",
     legendHint: "Click a reflex to isolate it; click again to clear. Hover to preview.",
     legendOther: "Other / 其他",
@@ -973,7 +973,7 @@ const EN: UiStrings = {
     stateDistribution: "State distribution across modern varieties",
     mcCondition: "MC condition",
     hullToggle: "Overlay isogloss convex hull",
-    coreLabelsToggle: "Show core landmarks",
+    placeLabelsToggle: "Show place names",
     stateLegend: "State legend · click to isolate",
     dominantReflex: "Dominant reflex",
     dialectCount: "{n} varieties",

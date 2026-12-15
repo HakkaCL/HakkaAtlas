@@ -33,8 +33,8 @@ export interface IsoglossPanelProps {
   onHoverState?: (state: string | null) => void;
   showHull?: boolean;
   onShowHullChange?: (show: boolean) => void;
-  showCoreLabels?: boolean;
-  onShowCoreLabelsChange?: (show: boolean) => void;
+  showPlaceLabels?: boolean;
+  onShowPlaceLabelsChange?: (show: boolean) => void;
 }
 
 export const ICONIC_PRESETS = [
@@ -188,8 +188,8 @@ export function IsoglossPanel({
   onHoverState,
   showHull: showHullProp,
   onShowHullChange,
-  showCoreLabels: showCoreLabelsProp,
-  onShowCoreLabelsChange,
+  showPlaceLabels: showPlaceLabelsProp,
+  onShowPlaceLabelsChange,
 }: IsoglossPanelProps): JSX.Element {
   const ui = t(lang);
 
@@ -198,7 +198,7 @@ export function IsoglossPanel({
   const [localActiveState, setLocalActiveState] = useState<string | null>(null);
   const [localHoveredState, setLocalHoveredState] = useState<string | null>(null);
   const [localShowHull, setLocalShowHull] = useState<boolean>(true);
-  const [localShowCoreLabels, setLocalShowCoreLabels] = useState<boolean>(false);
+  const [localShowPlaceLabels, setLocalShowPlaceLabels] = useState<boolean>(true);
 
   const [domain, setDomain] = useState<DomainFilter>("all");
   const [search, setSearch] = useState<string>("");
@@ -207,7 +207,7 @@ export function IsoglossPanel({
   const activeState = activeStateProp ?? localActiveState;
   const hoveredState = hoveredStateProp ?? localHoveredState;
   const showHull = showHullProp ?? localShowHull;
-  const showCoreLabels = showCoreLabelsProp ?? localShowCoreLabels;
+  const showPlaceLabels = showPlaceLabelsProp ?? localShowPlaceLabels;
 
   const selectFeature = (id: string) => {
     if (featureIdProp === undefined) setLocalFeatureId(id);
@@ -231,9 +231,9 @@ export function IsoglossPanel({
     if (showHullProp === undefined) setLocalShowHull(next);
     onShowHullChange?.(next);
   };
-  const setShowCoreLabels = (next: boolean) => {
-    if (showCoreLabelsProp === undefined) setLocalShowCoreLabels(next);
-    onShowCoreLabelsChange?.(next);
+  const setShowPlaceLabels = (next: boolean) => {
+    if (showPlaceLabelsProp === undefined) setLocalShowPlaceLabels(next);
+    onShowPlaceLabelsChange?.(next);
   };
 
   const featureById = useMemo(() => {
@@ -628,10 +628,10 @@ export function IsoglossPanel({
                   onChange={setShowHull}
                 />
                 <ToggleRow
-                  label={ui.isogloss.coreLabelsToggle}
+                  label={ui.isogloss.placeLabelsToggle}
                   icon={<Landmark size={12} strokeWidth={1.9} />}
-                  checked={showCoreLabels}
-                  onChange={setShowCoreLabels}
+                  checked={showPlaceLabels}
+                  onChange={setShowPlaceLabels}
                 />
               </div>
 

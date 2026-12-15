@@ -653,7 +653,7 @@ export function DiachronyView({
               hoveredSlug={null}
               pinnedSlugs={[]}
               basemap={basemap}
-              showCoreLabels={false}
+              showPlaceLabels={false}
               lang={lang}
               flyToTarget={flyToTarget}
               mapRefHandle={mapRefHandle}

@@ -384,6 +384,8 @@ export interface MapPointDatum {
   lon: number;
   color: string;
   radius?: number;
+  /** Higher = drawn and hit-tested first when map markers overlap (dialect tier tie-breaker). */
+  priority?: number;
   opacity?: number;
   strokeColor?: string;
   strokeWidth?: number;
@@ -428,7 +430,8 @@ export interface AtlasMapProps {
   hoveredSlug?: string | null;
   pinnedSlugs?: string[];
   basemap: BasemapStyle;
-  showCoreLabels?: boolean;
+  showPlaceLabels?: boolean;
+  onShowPlaceLabelsChange?: (show: boolean) => void;
   lang: Lang;
   flyToTarget?: { lon: number; lat: number; zoom: number; seq: number } | null;
   onSelectDialect?: (slug: string) => void;

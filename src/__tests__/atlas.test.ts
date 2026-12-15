@@ -33,6 +33,11 @@ import {
   toSuperscript,
 } from "../utils/colors";
 import { reflexKeyFor } from "../components/modes/CharMapPanel";
+import { buildPointsCollection } from "../utils/mapPoints";
+import {
+  applyDialectPointPriority,
+  dialectPointPriority,
+} from "../utils/dialects";
 import {
   REGION_PRESETS,
   REGION_PRESET_BY_KEY,
@@ -67,6 +72,7 @@ import type {
   DialectRecord,
   DistancesFile,
   IslandsFile,
+  MapPointDatum,
   SurprisalFile,
   ToneSpec,
 } from "../types/atlas";
@@ -691,7 +697,6 @@ describe("MobileCharOverlay — direct search, slots & live legend dock", () => 
     onSchemeChange: vi.fn(),
     scope: "all",
     includeHistorical: false,
-    showCoreLabels: false,
     activeReflex: null,
     onActiveReflexChange: vi.fn(),
     legendModel: { legend, total: 215 },
@@ -1229,6 +1234,79 @@ describe("Data bundle — structural sanity", () => {
     expect(fishMeixian[0]).toHaveLength(7);
     expect(fishMeixian[0][1]).toContain("ŋ");
     expect(fish.r["mcp:1860新安"]?.[0]?.[1]).toBe("ŋ̍2");
+  });
+});
+
+describe("Curated-over-MCPDict map point priority", () => {
+  const dialects = readData<DialectRecord[]>("dialects.json");
+  const bySlug = new Map(dialects.map((d) => [d.slug, d]));
+  const dabu = bySlug.get("dabu-baihou")!;
+  const mcpDabu = bySlug.get("mcp:大埔百候")!;
+
+  const pointFor = (slug: string): MapPointDatum => {
+    const d = bySlug.get(slug)!;
+    return {
+      slug: d.slug,
+      lat: d.lat,
+      lon: d.lon,
+      color: "#000000",
+      tooltipTitle: d.name_trad,
+    };
+  };
+
+  it("orders data tiers curated first: standard > core > taiwan > mcpdict", () => {
+    expect(dialectPointPriority("standard")).toBeGreaterThan(dialectPointPriority("core"));
+    expect(dialectPointPriority("core")).toBeGreaterThan(dialectPointPriority("taiwan"));
+    expect(dialectPointPriority("taiwan")).toBeGreaterThan(dialectPointPriority("mcpdict"));
+  });
+
+  it("makes the curated Dabu Baihou marker win hit-testing over its co-located MCPDict twin", () => {
+    // The two records genuinely share the same coordinates.
+    expect(dabu.lat).toBe(mcpDabu.lat);
+    expect(dabu.lon).toBe(mcpDabu.lon);
+
+    // Even when the MCPDict point comes first in source order, the curated
+    // point must carry the higher circle-sort-key (drawn/hit-tested on top).
+    const points = applyDialectPointPriority(
+      [pointFor(mcpDabu.slug), pointFor(dabu.slug)],
+      dialects,
+    );
+    const fc = buildPointsCollection(points, null, null, []);
+    const ranked = [...fc.features].sort(
+      (a, b) => Number(b.properties!.sortKey) - Number(a.properties!.sortKey),
+    );
+    expect(ranked[0].properties!.slug).toBe("dabu-baihou");
+    expect(ranked[1].properties!.slug).toBe("mcp:大埔百候");
+  });
+
+  it("labels every dialect point with its traditional name for the canvas label layer", () => {
+    const points = applyDialectPointPriority(
+      [pointFor(dabu.slug), pointFor(mcpDabu.slug)],
+      dialects,
+    );
+    expect(points[0].label).toBe("大埔百侯");
+    expect(points[1].label).toBe("大埔百候");
+    const fc = buildPointsCollection(points, null, null, []);
+    expect(fc.features[0].properties!.label).toBe("大埔百侯");
+
+    const [homeland] = applyDialectPointPriority(
+      [{ slug: "homeland:test", lat: 24, lon: 116, color: "#000", tooltipTitle: "Test" }],
+      dialects,
+    );
+    expect(homeland.label).toBeUndefined();
+    expect(homeland.priority).toBeUndefined();
+  });
+
+  it("still lets an explicit selection or hover outrank the tier tie-breaker", () => {
+    const points = applyDialectPointPriority(
+      [pointFor(mcpDabu.slug), pointFor(dabu.slug)],
+      dialects,
+    );
+    const fc = buildPointsCollection(points, mcpDabu.slug, null, []);
+    const ranked = [...fc.features].sort(
+      (a, b) => Number(b.properties!.sortKey) - Number(a.properties!.sortKey),
+    );
+    expect(ranked[0].properties!.slug).toBe("mcp:大埔百候");
   });
 });
 
