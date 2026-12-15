@@ -4,7 +4,7 @@
  * Every categorical hue is drawn from the 10 bespoke mineral pigments of the
  * "Archival Scholarly Cartography" visual system (no neon / rainbow colors).
  */
-import type { CompactReading, DisplayScheme, ToneSpec } from "../types/atlas";
+import type { CompactReading, DisplayScheme, Q2Stratum, ToneSpec } from "../types/atlas";
 
 /* ------------------------------------------------------------------ */
 /*  Canonical palettes (WP3_CONTRACT §1)                               */
@@ -94,6 +94,21 @@ export const QUADRANT_COLORS: Record<string, string> = {
   Q3_CONVERGENT: "#C48324",
   NORMAL: "#8E97A4",
 };
+
+/** Q2 pan-Hakka irregular strata — three mineral pigments. */
+export const Q2_STRATUM_COLORS: Record<Q2Stratum, string> = {
+  native: "#2A7B68",              // malachite — pan-Hakka native / archaic
+  mandarin_modern: "#C48324",     // ochre — modern Putonghua infiltration
+  mandarin_historical: "#244C6E", // indigo — historical Guanhua / Mandarin-aligned
+};
+
+/** Resolve a Q2 stratum to its pigment (fallback: native malachite). */
+export function q2StratumColor(stratum: Q2Stratum | string | null | undefined): string {
+  if (stratum && stratum in Q2_STRATUM_COLORS) {
+    return Q2_STRATUM_COLORS[stratum as Q2Stratum];
+  }
+  return "#2A7B68";
+}
 
 /** Resolve any quadrant label (including dataset aliases) to its mineral color. */
 export function quadrantColor(quadrant: string | null | undefined): string {

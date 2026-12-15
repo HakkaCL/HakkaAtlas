@@ -54,6 +54,7 @@ import {
   resolveMobileCharQuery,
 } from "../components/modes/MobileCharOverlay";
 import type { MobileCharOverlayProps } from "../components/modes/MobileCharOverlay";
+import { SurprisalPanel } from "../components/modes/SurprisalPanel";
 import { useIsMobile } from "../utils/useIsMobile";
 import type {
   AtlasManifest,
@@ -1145,10 +1146,56 @@ describe("Data bundle — structural sanity", () => {
     expect(surprisal.top500).toHaveLength(manifest.surprisal_audit_rows);
     expect(manifest.surprisal_audit_rows).toBe(500);
     const dialectSet = new Set(dialects.map((d) => d.slug));
+    const stratumCounts: Record<string, number> = {
+      native: 0,
+      mandarin_modern: 0,
+      mandarin_historical: 0,
+    };
     for (const row of surprisal.substratum) {
       for (const s of row.dialect_slugs) expect(dialectSet.has(s)).toBe(true);
       expect(Number.isFinite(row.mean_mc_surp)).toBe(true);
       expect(Number.isFinite(row.mean_peer_surp)).toBe(true);
+      expect(["native", "mandarin_modern", "mandarin_historical"]).toContain(row.stratum);
+      expect(row.stratum in stratumCounts).toBe(true);
+      expect(typeof row.mandarin_pinyin).toBe("string");
+      expect(row.mandarin_pinyin.length).toBeGreaterThan(0);
+      expect(typeof row.hist_attested_irregular).toBe("boolean");
+      if (row.stratum in stratumCounts) stratumCounts[row.stratum] += 1;
+    }
+    expect(stratumCounts.native).toBe(52);
+    expect(stratumCounts.mandarin_modern).toBe(23);
+    expect(stratumCounts.mandarin_historical).toBe(75);
+    const substratumByRank = new Map(surprisal.substratum.map((row) => [row.rank, row]));
+    for (const [rank, char] of [
+      [1, "拖"],
+      [2, "摸"],
+      [3, "跳"],
+    ] as const) {
+      const row = substratumByRank.get(rank);
+      expect(row?.char).toBe(char);
+      expect(row?.stratum).toBe("mandarin_historical");
+      expect(row?.hist_attested_irregular).toBe(true);
+    }
+    for (const [rank, char] of [
+      [18, "拼"],
+      [25, "估"],
+      [26, "礦"],
+      [55, "杉"],
+    ] as const) {
+      const row = substratumByRank.get(rank);
+      expect(row?.char).toBe(char);
+      expect(row?.stratum).toBe("mandarin_modern");
+      expect(row?.hist_attested_irregular).toBe(false);
+    }
+    for (const [rank, char] of [
+      [6, "母"],
+      [7, "蚊"],
+      [11, "褲"],
+      [78, "杉"],
+    ] as const) {
+      const row = substratumByRank.get(rank);
+      expect(row?.char).toBe(char);
+      expect(row?.stratum).toBe("native");
     }
     for (const row of surprisal.qa_rows) {
       expect(dialectSet.has(row.dialect_slug)).toBe(true);
@@ -1243,5 +1290,99 @@ describe("Bespoke SVG visualizations — render smoke checks", () => {
     expect(html).toContain("同儕驚奇度");
     expect((html.match(/role="button"/g) ?? []).length).toBe(500);
     expect(html).not.toContain("NaN");
+  });
+});
+
+describe("SurprisalPanel — Q2 Mandarin stratification", () => {
+  const surprisal = readData<SurprisalFile>("surprisal.json");
+  const dialects = readData<DialectRecord[]>("dialects.json");
+
+  const baseProps = (activeSubstratumRank: number | null) => ({
+    surprisal,
+    dialects,
+    lang: "zh" as const,
+    tab: "q2" as const,
+    onTabChange: vi.fn(),
+    activeSubstratumRank,
+    onActiveSubstratumChange: vi.fn(),
+    activeQuadrant: null,
+    onActiveQuadrantChange: vi.fn(),
+    selectedSlug: null,
+    onSelectDialect: vi.fn(),
+    onFlyTo: vi.fn(),
+  });
+
+  it("renders 4 stratum pills, Mandarin & historical evidence for 拖 (rank 1)", () => {
+    const html = renderToStaticMarkup(createElement(SurprisalPanel, baseProps(1)));
+    expect(html).toContain("全部");
+    expect(html).toContain("固有底層");
+    expect(html).toContain("現代推普");
+    expect(html).toContain("官話／普推");
+    for (const count of ["(150)", "(52)", "(23)", "(75)"]) {
+      expect(html).toContain(count);
+    }
+    expect(html).toContain("普通話對照");
+    expect(html).toContain("tuō");
+    expect(html).toContain("1900梅惠");
+    expect(html).not.toContain("NaN");
+  });
+
+  it("renders Putonghua-stratum evidence for 礦 (rank 26)", () => {
+    const html = renderToStaticMarkup(createElement(SurprisalPanel, baseProps(26)));
+    expect(html).toContain("現代推普");
+    expect(html).toContain("kuàng");
+    expect(html).toContain("1860–1926 歷史文獻未見此異讀");
+    expect(html).not.toContain("NaN");
+  });
+
+  it("renders native-stratum evidence for 蚊 (rank 7)", () => {
+    const html = renderToStaticMarkup(createElement(SurprisalPanel, baseProps(7)));
+    expect(html).toContain("固有底層");
+    expect(html).toContain("wén");
+    expect(html).toContain("偏離中古且不合現代普通話");
+    expect(html).not.toContain("NaN");
+  });
+
+  it("filters Q2 list rows and counter by stratum pills", async () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const root: Root = createRoot(host);
+    const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    env.IS_REACT_ACT_ENVIRONMENT = true;
+
+    try {
+      await act(async () => {
+        root.render(createElement(SurprisalPanel, baseProps(null)));
+      });
+      expect(host.textContent).toContain("150 / 150");
+
+      const findPill = (label: string): HTMLButtonElement => {
+        const button = Array.from(host.querySelectorAll("button")).find((el) =>
+          (el.textContent ?? "").trim().startsWith(label)
+        );
+        if (!button) throw new Error(`pill not found: ${label}`);
+        return button;
+      };
+
+      await act(async () => {
+        findPill("固有底層").dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      });
+      expect(host.textContent).toContain("52 / 150");
+      expect(host.textContent).toContain("母");
+      expect(host.textContent).toContain("蚊");
+      expect(host.textContent).not.toContain("拖");
+
+      await act(async () => {
+        findPill("現代推普").dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      });
+      expect(host.textContent).toContain("23 / 150");
+      expect(host.textContent).toContain("拼");
+      expect(host.textContent).toContain("礦");
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+      host.remove();
+    }
   });
 });

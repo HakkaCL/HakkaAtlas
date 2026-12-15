@@ -32,10 +32,10 @@ export const QUADRANT_META: Record<
   },
   Q2_SUBSTRATUM: {
     key: "Q2_SUBSTRATUM",
-    zh: "底層異讀",
-    en: "Substratum reading",
-    shortZh: "Q2 底層",
-    shortEn: "Q2 SUBSTRATUM",
+    zh: "泛客異讀",
+    en: "Pan-Hakka irregular",
+    shortZh: "Q2 泛客",
+    shortEn: "Q2 PAN-HAKKA",
     color: QUADRANT_COLORS.Q2_SUBSTRATUM,
   },
   Q3_CONVERGENT: {

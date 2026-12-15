@@ -1232,6 +1232,9 @@ def build_surprisal(
         slugs = sorted(id2slug[lang_id] for lang_id in ids)
         if any(slug not in dialect_slug_set for slug in slugs):
             raise ValueError(f"Substratum slug missing from dialects for {key}")
+        stratum = str(r.get("stratum") or "native")
+        if stratum not in {"native", "mandarin_modern", "mandarin_historical"}:
+            raise ValueError(f"Unexpected Q2 stratum {stratum!r} at rank {r['rank']}")
         substratum.append(
             {
                 "rank": int(float(r["rank"])),
@@ -1245,6 +1248,12 @@ def build_surprisal(
                 "global_share": float(r["reflex_global_share"]),
                 "dialect_slugs": slugs,
                 "example_ipa": str(r["example_raw_ipa"]),
+                "stratum": stratum,
+                "mandarin_pinyin": str(r.get("mandarin_pinyin") or ""),
+                "diff_dims": str(r.get("diff_dims") or ""),
+                "mandarin_match_dims": str(r.get("mandarin_match_dims") or ""),
+                "hist_1860_1926_ipa": str(r.get("hist_1860_1926_ipa") or ""),
+                "hist_attested_irregular": parse_bool(r.get("hist_attested_irregular", "0")),
             }
         )
 

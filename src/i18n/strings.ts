@@ -233,6 +233,12 @@ export interface UiStrings {
     confidenceMedium: string;
     quadrantFilterAll: string;
     loading: string;
+    stratumAll: string;
+    stratumNative: string;
+    stratumMandarinModern: string;
+    stratumMandarinHistorical: string;
+    mandarinRef: string;
+    histRef: string;
   };
   tooltips: {
     mapAttribution: string;
@@ -288,7 +294,7 @@ const ZH: UiStrings = {
     isogloss: { label: "同言線", short: "同言線", subtitle: "105 項中古音類特徵分佈" },
     phylogeny: { label: "親緣與方言島", short: "親緣", subtitle: "分支距離、方言島溯源與七原鄉祖源" },
     diachrony: { label: "百年演變", short: "演變", subtitle: "1860–2024 歷時音變與詞頻擴散" },
-    surprisal: { label: "驚奇度質檢", short: "質檢", subtitle: "上游勘誤、底層異讀與四象限審計" },
+    surprisal: { label: "驚奇度質檢", short: "質檢", subtitle: "上游勘誤、泛客異讀（含推普分層）與四象限審計" },
   },
   regions: {
     all: "全圖",
@@ -389,7 +395,7 @@ const ZH: UiStrings = {
   },
   quadrants: {
     Q1_BUG: "Q1 上游勘誤",
-    Q2_SUBSTRATUM: "Q2 底層異讀",
+    Q2_SUBSTRATUM: "Q2 泛客異讀",
     Q3_CONVERGENT: "Q3 趨同創新",
     Q3_LOCAL_WENBAI_OR_CONTACT: "Q3 本地文白／接觸",
     NORMAL: "常規",
@@ -578,10 +584,10 @@ const ZH: UiStrings = {
   },
   surprisal: {
     title: "驚奇度質檢",
-    tabSubstratum: "Q2 底層異讀 (150)",
+    tabSubstratum: "Q2 泛客異讀 (150)",
     tabQa: "Q1 上游勘誤 (189)",
     tabScatter: "四象限散點 (500)",
-    searchSubstratum: "搜尋底層異讀字…",
+    searchSubstratum: "搜尋泛客異讀（字、拼音、中古、分層）…",
     searchQa: "搜尋勘誤候選…",
     sharedReflex: "泛客共享反射",
     mcExpected: "中古預期",
@@ -592,6 +598,12 @@ const ZH: UiStrings = {
     confidenceMedium: "中信心",
     quadrantFilterAll: "全部象限",
     loading: "載入驚奇度審計資料…",
+    stratumAll: "全部",
+    stratumNative: "固有底層",
+    stratumMandarinModern: "現代推普",
+    stratumMandarinHistorical: "官話／普推",
+    mandarinRef: "普通話對照",
+    histRef: "1860–1926 歷史文獻",
   },
   tooltips: {
     mapAttribution: "地圖資料",
@@ -654,7 +666,7 @@ const EN: UiStrings = {
     surprisal: {
       label: "Surprisal QA",
       short: "QA",
-      subtitle: "Upstream anomalies, substratum readings and quadrant audit",
+      subtitle: "Upstream anomalies, pan-Hakka irregulars (Mandarin-stratified) & audit",
     },
   },
   regions: {
@@ -756,7 +768,7 @@ const EN: UiStrings = {
   },
   quadrants: {
     Q1_BUG: "Q1 Upstream Bug",
-    Q2_SUBSTRATUM: "Q2 Substratum",
+    Q2_SUBSTRATUM: "Q2 Pan-Hakka",
     Q3_CONVERGENT: "Q3 Convergent",
     Q3_LOCAL_WENBAI_OR_CONTACT: "Q3 Local Wenbai / Contact",
     NORMAL: "Normal",
@@ -945,10 +957,10 @@ const EN: UiStrings = {
   },
   surprisal: {
     title: "Surprisal QA",
-    tabSubstratum: "Q2 Substratum (150)",
+    tabSubstratum: "Q2 Pan-Hakka (150)",
     tabQa: "Q1 Upstream QA (189)",
     tabScatter: "Quadrant Scatter (500)",
-    searchSubstratum: "Search substratum characters…",
+    searchSubstratum: "Search pan-Hakka irregulars (char, pinyin, MC, stratum)…",
     searchQa: "Search anomaly candidates…",
     sharedReflex: "Pan-Hakka shared reflex",
     mcExpected: "MC expectation",
@@ -959,6 +971,12 @@ const EN: UiStrings = {
     confidenceMedium: "Medium confidence",
     quadrantFilterAll: "All quadrants",
     loading: "Loading surprisal audit data…",
+    stratumAll: "All",
+    stratumNative: "Native",
+    stratumMandarinModern: "Putonghua",
+    stratumMandarinHistorical: "Guanhua / Mand.",
+    mandarinRef: "Mandarin",
+    histRef: "1860–1926 historical",
   },
   tooltips: {
     mapAttribution: "Map data",

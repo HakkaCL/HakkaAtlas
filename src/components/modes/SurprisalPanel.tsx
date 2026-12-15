@@ -2,7 +2,8 @@
  * SurprisalPanel — Mode 5 left floating rail content (w-[390px]).
  *
  * Three synchronized tabs:
- *   1. Q2 底層異讀 (150): Pan-Hakka irregular / substratum candidates.
+ *   1. Q2 泛客異讀 (150): Pan-Hakka irregulars stratified into native /
+ *      modern Putonghua / historical Guanhua-Mandarin layers.
  *   2. Q1 上游勘誤 (189): upstream transcription anomaly candidates with raw→fix diff.
  *   3. 四象限散點 (500): SurprisalScatter with quadrant filter pills.
  */
@@ -24,11 +25,13 @@ import type {
   DialectRecord,
   Lang,
   QAAnomalyRow,
+  Q2Stratum,
   SubstratumRow,
   SurprisalFile,
   Top500AuditRow,
 } from "../../types/atlas";
 import { pickLang, t } from "../../i18n/strings";
+import { Q2_STRATUM_COLORS } from "../../utils/colors";
 import SurprisalScatter from "../viz/SurprisalScatter";
 import {
   QUADRANT_META,
@@ -38,6 +41,102 @@ import {
 import type { QuadrantKey } from "../viz/SurprisalScatter";
 
 export type SurprisalTab = "q2" | "q1" | "scatter";
+
+export interface Q2StratumMeta {
+  color: string;
+  zhShort: string;
+  enShort: string;
+  zhLong: string;
+  enLong: string;
+  zhVerdict: string;
+  enVerdict: string;
+  pigmentZh: string;
+  pigmentEn: string;
+}
+
+export const Q2_STRATUM_META: Record<Q2Stratum, Q2StratumMeta> = {
+  native: {
+    color: Q2_STRATUM_COLORS.native,
+    zhShort: "固有底層",
+    enShort: "Native",
+    zhLong: "泛客固有異讀／古層底層",
+    enLong: "Pan-Hakka native / archaic stratum",
+    zhVerdict: "偏離中古且不合現代普通話，屬泛客固有異讀／古層底層",
+    enVerdict: "Departs from both MC and Putonghua — pan-Hakka native / archaic stratum",
+    pigmentZh: "孔雀石綠",
+    pigmentEn: "malachite",
+  },
+  mandarin_modern: {
+    color: Q2_STRATUM_COLORS.mandarin_modern,
+    zhShort: "現代推普",
+    enShort: "Putonghua",
+    zhLong: "現代推普滲透",
+    enLong: "Modern Putonghua infiltration",
+    zhVerdict: "1860–1926 歷史文獻未見此異讀且與普通話同向，高度疑似現代推普滲透",
+    enVerdict: "Absent from 1860–1926 texts and aligned with Putonghua — likely modern Putonghua infiltration",
+    pigmentZh: "赭黃",
+    pigmentEn: "ochre",
+  },
+  mandarin_historical: {
+    color: Q2_STRATUM_COLORS.mandarin_historical,
+    zhShort: "官話／普推",
+    enShort: "Guanhua / Mand.",
+    zhLong: "官話／普通話共向俗讀",
+    enLong: "Guanhua / Mandarin-aligned reading",
+    zhVerdict: "1860–1926 已見同向俗讀且與普通話一致，屬官話共向俗讀（含現代推普強化）",
+    enVerdict: "Attested in 1860–1926 texts and aligned with Mandarin — Guanhua / Mandarin-aligned (reinforced by Putonghua)",
+    pigmentZh: "靛藍",
+    pigmentEn: "indigo",
+  },
+};
+
+const Q2_STRATUM_ORDER: Q2Stratum[] = [
+  "native",
+  "mandarin_modern",
+  "mandarin_historical",
+];
+
+const Q2_STRATUM_CARD_CLASS: Record<Q2Stratum, string> = {
+  native: "border-malachite/35 bg-malachite-soft/30",
+  mandarin_modern: "border-ochre/40 bg-ochre-soft/45",
+  mandarin_historical: "border-indigoAtlas/35 bg-indigoAtlas-soft/40",
+};
+
+const Q2_STRATUM_TEXT_CLASS: Record<Q2Stratum, string> = {
+  native: "text-malachite",
+  mandarin_modern: "text-ochre",
+  mandarin_historical: "text-indigoAtlas",
+};
+
+const Q2_STRATUM_TAG_CLASS: Record<Q2Stratum, string> = {
+  native: "bg-malachite-soft text-malachite",
+  mandarin_modern: "bg-ochre-soft text-ochre",
+  mandarin_historical: "bg-indigoAtlas-soft text-indigoAtlas",
+};
+
+const Q2_STRATUM_ROW_ACTIVE_CLASS: Record<Q2Stratum, string> = {
+  native: "border-malachite/50 bg-malachite-soft/45 shadow-atlasSm",
+  mandarin_modern: "border-ochre/50 bg-ochre-soft/50 shadow-atlasSm",
+  mandarin_historical: "border-indigoAtlas/50 bg-indigoAtlas-soft/50 shadow-atlasSm",
+};
+
+const Q2_STRATUM_ROW_RELATED_CLASS: Record<Q2Stratum, string> = {
+  native: "border-malachite/30 bg-paper-elevated/90 hover:border-malachite/45",
+  mandarin_modern: "border-ochre/30 bg-paper-elevated/90 hover:border-ochre/45",
+  mandarin_historical: "border-indigoAtlas/30 bg-paper-elevated/90 hover:border-indigoAtlas/45",
+};
+
+const Q2_STRATUM_BORDER_CLASS: Record<Q2Stratum, string> = {
+  native: "border-malachite/30",
+  mandarin_modern: "border-ochre/30",
+  mandarin_historical: "border-indigoAtlas/30",
+};
+
+const Q2_STRATUM_BUTTON_CLASS: Record<Q2Stratum, string> = {
+  native: "border-malachite/35 text-malachite",
+  mandarin_modern: "border-ochre/35 text-ochre",
+  mandarin_historical: "border-indigoAtlas/35 text-indigoAtlas",
+};
 
 export interface SurprisalPanelProps {
   surprisal: SurprisalFile;
@@ -49,6 +148,8 @@ export interface SurprisalPanelProps {
   onActiveSubstratumChange: (rank: number | null) => void;
   activeQuadrant: QuadrantKey | null;
   onActiveQuadrantChange: (q: QuadrantKey | null) => void;
+  q2Stratum?: "all" | Q2Stratum;
+  onQ2StratumChange?: (next: "all" | Q2Stratum) => void;
   selectedSlug: string | null;
   onSelectDialect: (slug: string) => void;
   onFlyTo: (lon: number, lat: number, zoom?: number) => void;
@@ -136,6 +237,44 @@ function confidenceLabel(conf: string, lang: Lang): string {
   return conf;
 }
 
+function parseDims(raw: string): string[] {
+  return raw
+    .split("+")
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
+function dimLabel(dim: string, lang: Lang): string {
+  if (lang === "en") return dim;
+  if (dim === "onset") return "聲母";
+  if (dim === "rhyme") return "韻母";
+  if (dim === "tone") return "調類";
+  return dim;
+}
+
+function formatDimSummary(row: SubstratumRow, lang: Lang): string {
+  if (row.stratum === "native") {
+    return pickLang(lang, "異於中古亦異於普", "diverges from MC & Mand.");
+  }
+  const matched = parseDims(row.mandarin_match_dims);
+  if (matched.length === 0) {
+    const diff = parseDims(row.diff_dims);
+    if (diff.length > 0) {
+      const labels = diff.map((dim) => dimLabel(dim, lang));
+      if (lang === "en") {
+        return `${labels.join(" · ")} differ${labels.length === 1 ? "s" : ""} from MC`;
+      }
+      return `${labels.join("・")}異於中古`;
+    }
+    return pickLang(lang, "異於中古亦異於普", "diverges from MC & Mand.");
+  }
+  const labels = matched.map((dim) => dimLabel(dim, lang));
+  if (lang === "en") {
+    return `${labels.join(" · ")} ${labels.length === 1 ? "matches" : "match"} Mand.`;
+  }
+  return `${labels.join("・")}同普`;
+}
+
 export function SurprisalPanel({
   surprisal,
   dialects,
@@ -146,12 +285,17 @@ export function SurprisalPanel({
   onActiveSubstratumChange,
   activeQuadrant,
   onActiveQuadrantChange,
+  q2Stratum: controlledQ2Stratum,
+  onQ2StratumChange,
   selectedSlug,
   onSelectDialect,
   onFlyTo,
 }: SurprisalPanelProps): JSX.Element {
   const ui = t(lang);
   const [subQuery, setSubQuery] = useState("");
+  const [internalQ2Stratum, setInternalQ2Stratum] = useState<"all" | Q2Stratum>("all");
+  const q2Stratum = controlledQ2Stratum ?? internalQ2Stratum;
+  const setQ2Stratum = onQ2StratumChange ?? setInternalQ2Stratum;
   const [qaQuery, setQaQuery] = useState("");
   const [qaCategory, setQaCategory] = useState<string>("all");
   const [qaConfidence, setQaConfidence] = useState<string>("all");
@@ -179,16 +323,73 @@ export function SurprisalPanel({
     [substratumRows, activeSubstratumRank]
   );
 
+  const stratumCounts = useMemo<Record<"all" | Q2Stratum, number>>(() => {
+    const counts: Record<"all" | Q2Stratum, number> = {
+      all: substratumRows.length,
+      native: 0,
+      mandarin_modern: 0,
+      mandarin_historical: 0,
+    };
+    for (const row of substratumRows) {
+      if (row.stratum === "native") counts.native += 1;
+      else if (row.stratum === "mandarin_modern") counts.mandarin_modern += 1;
+      else if (row.stratum === "mandarin_historical") counts.mandarin_historical += 1;
+    }
+    return counts;
+  }, [substratumRows]);
+
+  const mandarinPct = (
+    ((stratumCounts.mandarin_modern + stratumCounts.mandarin_historical) /
+      Math.max(1, stratumCounts.all)) *
+    100
+  ).toFixed(1);
+
+  const activeStratumMeta = activeSubstratum
+    ? Q2_STRATUM_META[activeSubstratum.stratum]
+    : null;
+
+  const activeHistTokens = useMemo(
+    () =>
+      activeSubstratum
+        ? activeSubstratum.hist_1860_1926_ipa.split(" | ").filter(Boolean)
+        : [],
+    [activeSubstratum]
+  );
+
   const filteredSubstratum = useMemo(() => {
     const q = subQuery.trim().toLowerCase();
-    const base = q
-      ? substratumRows.filter((r) => {
-          const hay = `${r.char} ${r.mc_pos} ${r.shared_reflex} ${r.mc_expected} ${r.example_ipa} ${r.mean_mc_surp.toFixed(1)}`;
-          return hay.toLowerCase().includes(q);
-        })
-      : substratumRows;
-    return base.slice().sort((a, b) => a.rank - b.rank);
-  }, [substratumRows, subQuery]);
+    return substratumRows
+      .filter((r) => {
+        if (q2Stratum !== "all" && r.stratum !== q2Stratum) return false;
+        if (!q) return true;
+        const meta = Q2_STRATUM_META[r.stratum];
+        const hay = [
+          r.char,
+          r.mc_pos,
+          r.shared_reflex,
+          r.mc_expected,
+          r.example_ipa,
+          r.mandarin_pinyin,
+          r.stratum,
+          meta.zhShort,
+          meta.enShort,
+          meta.zhLong,
+          meta.enLong,
+          r.hist_1860_1926_ipa,
+          r.mean_mc_surp.toFixed(1),
+        ].join(" ");
+        return hay.toLowerCase().includes(q);
+      })
+      .slice()
+      .sort((a, b) => a.rank - b.rank);
+  }, [substratumRows, subQuery, q2Stratum]);
+
+  const handleQ2StratumChange = (next: "all" | Q2Stratum): void => {
+    setQ2Stratum(next);
+    if (next !== "all" && activeSubstratum && activeSubstratum.stratum !== next) {
+      onActiveSubstratumChange(null);
+    }
+  };
 
   const handleSubstratumClick = (row: SubstratumRow): void => {
     if (activeSubstratumRank === row.rank) {
@@ -296,7 +497,7 @@ export function SurprisalPanel({
     {
       key: "q2",
       color: "#2A7B68",
-      label: pickLang(lang, "Q2 底層異讀", "Q2 Substratum"),
+      label: pickLang(lang, "Q2 泛客異讀", "Q2 Pan-Hakka"),
       icon: Sparkles,
     },
     {
@@ -321,10 +522,10 @@ export function SurprisalPanel({
           <div>
             <div className="atlas-eyebrow flex items-center gap-1.5 text-seal/90">
               <Activity size={12} strokeWidth={2} aria-hidden="true" />
-              {pickLang(lang, "驚奇度品質審計", "Surprisal QA & Substratum")}
+              {pickLang(lang, "驚奇度質檢與普通話分層", "Surprisal QA & Mandarin Stratification")}
             </div>
             <h2 className="mt-1 font-serif text-[17px] font-semibold leading-tight tracking-tight text-ink">
-              {pickLang(lang, "上游勘誤・底層異讀・四象限", "Errors, Substratum & Quadrants")}
+              {pickLang(lang, "上游勘誤・泛客異讀・四象限", "Errors, Pan-Hakka & Quadrants")}
             </h2>
           </div>
         </div>
@@ -400,11 +601,7 @@ export function SurprisalPanel({
                 type="text"
                 value={subQuery}
                 onChange={(event) => setSubQuery(event.target.value)}
-                placeholder={pickLang(
-                  lang,
-                  "搜尋底層候選字（字、中古音韻、讀音）…",
-                  "Search substratum candidates (char, MC, reflex)…"
-                )}
+                placeholder={ui.surprisal.searchSubstratum}
                 aria-label={ui.surprisal.searchSubstratum}
                 className="atlas-input py-1.5 pr-7 text-[12px]"
                 style={{ paddingLeft: 28 }}
@@ -421,19 +618,122 @@ export function SurprisalPanel({
               )}
             </div>
 
+            {/* Compact 3-stratum methodological strip */}
+            <div className="rounded-xl border border-paper-border bg-paper-warm/50 px-2.5 py-2">
+              <div
+                className="flex h-1.5 w-full overflow-hidden rounded-full bg-paper-border/50"
+                role="img"
+                aria-label={pickLang(
+                  lang,
+                  "泛客異讀三層比例",
+                  "Pan-Hakka irregular stratum proportions"
+                )}
+              >
+                {Q2_STRATUM_ORDER.map((key) => (
+                  <span
+                    key={key}
+                    className="h-full"
+                    style={{
+                      width: `${
+                        stratumCounts.all > 0
+                          ? (stratumCounts[key] / stratumCounts.all) * 100
+                          : 0
+                      }%`,
+                      backgroundColor: Q2_STRATUM_META[key].color,
+                    }}
+                  />
+                ))}
+              </div>
+              <p className="mt-1.5 text-[9px] leading-relaxed text-ink-secondary">
+                {pickLang(
+                  lang,
+                  `泛客偏離中古之 ${stratumCounts.all} 條讀音中，${mandarinPct}% 與普通話／官話同向（${stratumCounts.mandarin_modern} 現代推普 · ${stratumCounts.mandarin_historical} 官話共向），${stratumCounts.native} 條為固有底層。`,
+                  `${mandarinPct}% of the ${stratumCounts.all} pan-Hakka MC departures align with Mandarin (${stratumCounts.mandarin_modern} modern Putonghua · ${stratumCounts.mandarin_historical} Guanhua/Mandarin); ${stratumCounts.native} are non-Mandarin native/archaic.`
+                )}
+              </p>
+            </div>
+
+            {/* 4 stratum filter pills */}
+            <div
+              className="flex flex-wrap items-center gap-1"
+              role="group"
+              aria-label={pickLang(lang, "分層篩選", "Stratum filter")}
+            >
+              <button
+                type="button"
+                onClick={() => handleQ2StratumChange("all")}
+                aria-pressed={q2Stratum === "all"}
+                className={[
+                  "rounded-full border px-2 py-0.5 text-[10px] font-medium leading-tight transition-all duration-150",
+                  q2Stratum === "all"
+                    ? "border-ink bg-ink text-paper-elevated"
+                    : "border-paper-border bg-paper-elevated/85 text-ink-secondary hover:border-paper-borderStrong hover:text-ink",
+                ].join(" ")}
+              >
+                {ui.surprisal.stratumAll}
+                <span className="ml-1 font-ipa text-[9px] tabular-nums opacity-75">
+                  ({stratumCounts.all})
+                </span>
+              </button>
+              {Q2_STRATUM_ORDER.map((key) => {
+                const meta = Q2_STRATUM_META[key];
+                const active = q2Stratum === key;
+                const label =
+                  key === "native"
+                    ? ui.surprisal.stratumNative
+                    : key === "mandarin_modern"
+                      ? ui.surprisal.stratumMandarinModern
+                      : ui.surprisal.stratumMandarinHistorical;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => handleQ2StratumChange(key)}
+                    aria-pressed={active}
+                    title={lang === "en" ? meta.enLong : meta.zhLong}
+                    className={[
+                      "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium leading-tight transition-all duration-150",
+                      active
+                        ? "text-paper-elevated shadow-atlasSm"
+                        : "border-paper-border bg-paper-elevated/85 text-ink-secondary hover:border-paper-borderStrong hover:text-ink",
+                    ].join(" ")}
+                    style={
+                      active
+                        ? { backgroundColor: meta.color, borderColor: meta.color }
+                        : undefined
+                    }
+                  >
+                    {!active && (
+                      <span
+                        className="inline-block h-1.5 w-1.5 rounded-full"
+                        style={{ backgroundColor: meta.color }}
+                      />
+                    )}
+                    {label}
+                    <span className="font-ipa text-[9px] tabular-nums opacity-75">
+                      ({stratumCounts[key]})
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
             <div className="flex items-center justify-between gap-2 text-[9.5px] text-ink-muted">
               <span>
                 {pickLang(
                   lang,
-                  `${filteredSubstratum.length} / ${substratumRows.length} 項泛客底層候選`,
-                  `${filteredSubstratum.length} / ${substratumRows.length} pan-Hakka candidates`
+                  `${filteredSubstratum.length} / ${substratumRows.length} 項泛客異讀`,
+                  `${filteredSubstratum.length} / ${substratumRows.length} pan-Hakka irregulars`
                 )}
               </span>
-              {activeSubstratum && (
+              {activeSubstratum && activeStratumMeta && (
                 <button
                   type="button"
                   onClick={() => onActiveSubstratumChange(null)}
-                  className="inline-flex items-center gap-1 font-medium text-malachite hover:underline"
+                  className={[
+                    "inline-flex items-center gap-1 font-medium hover:underline",
+                    Q2_STRATUM_TEXT_CLASS[activeSubstratum.stratum],
+                  ].join(" ")}
                 >
                   <X size={10} aria-hidden="true" />
                   {pickLang(lang, "取消標示", "Clear highlight")}
@@ -441,11 +741,21 @@ export function SurprisalPanel({
               )}
             </div>
 
-            {activeSubstratum && (
-              <div className="rounded-xl border border-malachite/35 bg-malachite-soft/30 p-3">
+            {activeSubstratum && activeStratumMeta && (
+              <div
+                className={[
+                  "rounded-xl border p-3",
+                  Q2_STRATUM_CARD_CLASS[activeSubstratum.stratum],
+                ].join(" ")}
+              >
                 <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-baseline gap-2">
-                    <span className="font-mono text-[9.5px] font-semibold tabular-nums text-malachite">
+                  <div className="flex flex-wrap items-baseline gap-2">
+                    <span
+                      className={[
+                        "font-mono text-[9.5px] font-semibold tabular-nums",
+                        Q2_STRATUM_TEXT_CLASS[activeSubstratum.stratum],
+                      ].join(" ")}
+                    >
                       #{String(activeSubstratum.rank).padStart(2, "0")}
                     </span>
                     <span className="font-serif text-[26px] font-semibold leading-none text-ink">
@@ -454,15 +764,34 @@ export function SurprisalPanel({
                     <span className="rounded-full border border-paper-border bg-paper-elevated/80 px-1.5 py-0.5 font-ipa text-[9.5px] text-ink-secondary">
                       {activeSubstratum.mc_pos}
                     </span>
+                    <span
+                      className="rounded-full px-2 py-0.5 text-[9px] font-semibold text-paper-elevated"
+                      style={{ backgroundColor: activeStratumMeta.color }}
+                    >
+                      {lang === "en" ? activeStratumMeta.enShort : activeStratumMeta.zhShort}
+                    </span>
                   </div>
-                  <span className="shrink-0 rounded-full bg-malachite px-2 py-0.5 text-[9.5px] font-semibold text-paper-elevated">
+                  <span
+                    className="shrink-0 rounded-full px-2 py-0.5 text-[9.5px] font-semibold text-paper-elevated"
+                    style={{ backgroundColor: activeStratumMeta.color }}
+                  >
                     {activeSubstratum.n_dialects} {pickLang(lang, "點共享", "dialects")}
                   </span>
                 </div>
 
                 <div className="mt-2.5 flex items-center gap-2">
-                  <div className="flex-1 rounded-lg border border-malachite/30 bg-paper-elevated/85 px-2.5 py-2">
-                    <div className="text-[8.5px] font-medium text-malachite">
+                  <div
+                    className={[
+                      "flex-1 rounded-lg border bg-paper-elevated/85 px-2.5 py-2",
+                      Q2_STRATUM_BORDER_CLASS[activeSubstratum.stratum],
+                    ].join(" ")}
+                  >
+                    <div
+                      className={[
+                        "text-[8.5px] font-medium",
+                        Q2_STRATUM_TEXT_CLASS[activeSubstratum.stratum],
+                      ].join(" ")}
+                    >
                       {pickLang(lang, "泛客實證讀音", "Pan-Hakka attested")}
                     </div>
                     <div className="mt-0.5 font-ipa text-[16px] font-semibold leading-tight text-ink">
@@ -473,7 +802,14 @@ export function SurprisalPanel({
                       {activeSubstratum.example_ipa}
                     </div>
                   </div>
-                  <ArrowRight size={13} className="shrink-0 text-ink-muted" aria-hidden="true" />
+                  <ArrowRight
+                    size={13}
+                    className={[
+                      "shrink-0",
+                      Q2_STRATUM_TEXT_CLASS[activeSubstratum.stratum],
+                    ].join(" ")}
+                    aria-hidden="true"
+                  />
                   <div className="flex-1 rounded-lg border border-paper-border bg-paper/75 px-2.5 py-2">
                     <div className="text-[8.5px] font-medium text-ink-muted">
                       {pickLang(lang, "中古預期讀音", "MC expected")}
@@ -484,6 +820,70 @@ export function SurprisalPanel({
                     <div className="mt-0.5 font-ipa text-[9px] text-ink-muted">
                       {activeSubstratum.mc_expected}
                     </div>
+                  </div>
+                </div>
+
+                {/* Putonghua comparison & 1860–1926 historical evidence */}
+                <div className="mt-2 space-y-1.5 rounded-lg border border-paper-border bg-paper-elevated/90 px-2.5 py-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[8.5px] font-medium text-ink-muted">
+                      {ui.surprisal.mandarinRef}
+                    </span>
+                    <span className="font-ipa text-[13px] font-semibold leading-none text-ink">
+                      {activeSubstratum.mandarin_pinyin}
+                    </span>
+                    <span
+                      className={[
+                        "rounded-full border border-paper-border px-1.5 py-0.5 text-[8.5px] font-medium leading-none",
+                        Q2_STRATUM_TEXT_CLASS[activeSubstratum.stratum],
+                      ].join(" ")}
+                    >
+                      {formatDimSummary(activeSubstratum, lang)}
+                    </span>
+                  </div>
+
+                  <div className="space-y-1">
+                    <div className="text-[8.5px] font-medium text-ink-muted">
+                      {ui.surprisal.histRef}
+                    </div>
+                    {activeHistTokens.length > 0 ? (
+                      <div className="flex flex-wrap items-center gap-1">
+                        {activeHistTokens.slice(0, 6).map((token, idx) => {
+                          const [source, ...readingParts] = token.split(":");
+                          const reading = readingParts.join(":");
+                          return (
+                            <span
+                              key={`${idx}-${token}`}
+                              className="rounded-md border border-paper-border bg-paper/75 px-1.5 py-0.5 font-ipa text-[9px] leading-none text-ink-secondary"
+                            >
+                              {source} <span className="font-semibold text-ink">{reading}</span>
+                            </span>
+                          );
+                        })}
+                        {activeHistTokens.length > 6 && (
+                          <span className="rounded-md bg-paper-warm px-1 py-0.5 font-ipa text-[9px] leading-none text-ink-muted">
+                            +{activeHistTokens.length - 6}
+                          </span>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="text-[9.5px] leading-snug text-ink-muted">
+                        {pickLang(
+                          lang,
+                          "1860–1926 四種歷史文獻未收錄",
+                          "Not recorded in 1860–1926 historical texts"
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  <div
+                    className={[
+                      "text-[9.5px] leading-snug",
+                      Q2_STRATUM_TEXT_CLASS[activeSubstratum.stratum],
+                    ].join(" ")}
+                  >
+                    {lang === "en" ? activeStratumMeta.enVerdict : activeStratumMeta.zhVerdict}
                   </div>
                 </div>
 
@@ -512,17 +912,23 @@ export function SurprisalPanel({
 
                 <div className="mt-2 flex items-center justify-between gap-2">
                   <span className="flex items-center gap-1.5 text-[9px] leading-tight text-ink-secondary">
-                    <span className="inline-block h-2 w-2 shrink-0 rounded-full bg-malachite" />
+                    <span
+                      className="inline-block h-2 w-2 shrink-0 rounded-full"
+                      style={{ backgroundColor: activeStratumMeta.color }}
+                    />
                     {pickLang(
                       lang,
-                      `已於地圖以孔雀石色標示全部 ${activeSubstratum.n_dialects} 個共享方言點`,
-                      `All ${activeSubstratum.n_dialects} sharing dialects highlighted on map in malachite`
+                      `已於地圖以${activeStratumMeta.pigmentZh}標示全部 ${activeSubstratum.n_dialects} 個共享方言點`,
+                      `All ${activeSubstratum.n_dialects} sharing dialects highlighted on map in ${activeStratumMeta.pigmentEn}`
                     )}
                   </span>
                   <button
                     type="button"
                     onClick={() => flyToSubstratum(activeSubstratum)}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-full border border-malachite/35 bg-paper-elevated/85 px-2 py-0.5 text-[9.5px] font-medium text-malachite transition hover:bg-paper-elevated"
+                    className={[
+                      "inline-flex shrink-0 items-center gap-1 rounded-full border bg-paper-elevated/85 px-2 py-0.5 text-[9.5px] font-medium transition hover:bg-paper-elevated",
+                      Q2_STRATUM_BUTTON_CLASS[activeSubstratum.stratum],
+                    ].join(" ")}
                   >
                     <Crosshair size={10} aria-hidden="true" />
                     {pickLang(lang, "聚焦", "Frame")}
@@ -533,11 +939,13 @@ export function SurprisalPanel({
 
             {filteredSubstratum.length === 0 ? (
               <div className="rounded-xl border border-dashed border-paper-border bg-paper-elevated/70 px-3 py-6 text-center text-[11px] text-ink-muted">
-                {pickLang(lang, "找不到符合的底層異讀候選。", "No substratum candidates match your search.")}
+                {pickLang(lang, "找不到符合的泛客異讀。", "No pan-Hakka irregulars match your search.")}
               </div>
             ) : (
               <div className="space-y-1.5">
                 {filteredSubstratum.map((row) => {
+                  const meta = Q2_STRATUM_META[row.stratum];
+                  const rowTagClass = Q2_STRATUM_TAG_CLASS[row.stratum];
                   const isActive = activeSubstratumRank === row.rank;
                   const related =
                     selectedSlug !== null && row.dialect_slugs.includes(selectedSlug);
@@ -548,14 +956,18 @@ export function SurprisalPanel({
                       onClick={() => handleSubstratumClick(row)}
                       aria-pressed={isActive}
                       className={[
-                        "flex w-full items-center gap-2.5 rounded-xl border px-2.5 py-2 text-left transition-all duration-150",
+                        "flex w-full items-center gap-2 rounded-xl border px-2.5 py-2 text-left transition-all duration-150",
                         isActive
-                          ? "border-malachite/50 bg-malachite-soft/45 shadow-atlasSm"
+                          ? Q2_STRATUM_ROW_ACTIVE_CLASS[row.stratum]
                           : related
-                            ? "border-malachite/30 bg-paper-elevated/90 hover:border-malachite/45"
-                          : "border-paper-border bg-paper-elevated/85 hover:border-paper-borderStrong hover:bg-paper-elevated",
+                            ? Q2_STRATUM_ROW_RELATED_CLASS[row.stratum]
+                            : "border-paper-border bg-paper-elevated/85 hover:border-paper-borderStrong hover:bg-paper-elevated",
                       ].join(" ")}
                     >
+                      <span
+                        className="w-1 h-7 shrink-0 rounded-full"
+                        style={{ backgroundColor: meta.color }}
+                      />
                       <span className="w-6 shrink-0 text-right font-mono text-[9px] tabular-nums text-ink-muted">
                         #{String(row.rank).padStart(2, "0")}
                       </span>
@@ -563,19 +975,34 @@ export function SurprisalPanel({
                         {row.char}
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="flex items-baseline gap-1.5">
+                        <span className="flex items-center gap-1.5">
                           <span className="truncate font-ipa text-[13px] font-semibold text-ink">
                             {row.example_ipa || compactSyllable(row.shared_reflex)}
                           </span>
                           <span className="truncate font-ipa text-[9.5px] text-ink-muted">
                             {row.mc_pos}
                           </span>
+                          <span
+                            className={[
+                              "shrink-0 rounded-full px-1.5 py-[1px] text-[8.5px] font-semibold leading-none",
+                              rowTagClass,
+                            ].join(" ")}
+                          >
+                            {lang === "en" ? meta.enShort : meta.zhShort}
+                          </span>
                         </span>
-                        <span className="mt-0.5 flex items-center gap-1.5 text-[9px] text-ink-muted">
+                        <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[9px] text-ink-muted">
                           <span>
                             {pickLang(lang, "中古預期", "MC exp.")}{" "}
                             <span className="font-ipa text-ink-secondary">
                               {compactSyllable(row.mc_expected)}
+                            </span>
+                          </span>
+                          <span className="text-ink-muted/50">·</span>
+                          <span>
+                            {pickLang(lang, "普", "Mand.")}{" "}
+                            <span className="font-ipa text-ink-secondary">
+                              {row.mandarin_pinyin}
                             </span>
                           </span>
                           <span className="text-ink-muted/50">·</span>
@@ -587,10 +1014,9 @@ export function SurprisalPanel({
                       <span
                         className={[
                           "shrink-0 rounded-full px-1.5 py-0.5 font-ipa text-[9.5px] font-semibold tabular-nums",
-                          isActive
-                            ? "bg-malachite text-paper-elevated"
-                            : "bg-malachite-soft text-malachite",
+                          isActive ? "text-paper-elevated" : rowTagClass,
                         ].join(" ")}
+                        style={isActive ? { backgroundColor: meta.color } : undefined}
                       >
                         {row.n_dialects} {pickLang(lang, "點", "pts")}
                       </span>
@@ -745,7 +1171,7 @@ export function SurprisalPanel({
                               {confidenceLabel(row.confidence, lang)}
                             </span>
                           </span>
-                          <span className="mt-0.5 flex items-center gap-1.5 text-[9px] text-ink-muted">
+                          <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[9px] text-ink-muted">
                             <span className="truncate rounded bg-paper-warm/80 px-1 py-[1px]">
                               {bugCategoryLabel(row.bug_category, lang)}
                             </span>
@@ -897,12 +1323,12 @@ export function SurprisalPanel({
                 className="inline-flex items-center gap-1 rounded-full border border-malachite/35 bg-malachite-soft/65 px-2 py-0.5 text-[10px] font-medium leading-tight text-malachite transition hover:bg-malachite-soft"
                 title={pickLang(
                   lang,
-                  "低同儕驚奇度（0.6–1.6 bits）之泛客底層異讀見 Q2 分頁",
-                  "View low-peer pan-Hakka substratum candidates (0.6–1.6 bits)"
+                  "低同儕驚奇度（0.6–1.6 bits）之 150 條泛客異讀（含普通話分層）見 Q2 分頁",
+                  "View all 150 pan-Hakka irregulars (Mandarin-stratified, 0.6–1.6 bits) in the Q2 tab"
                 )}
               >
                 <span className="inline-block h-1.5 w-1.5 rounded-full bg-malachite" />
-                {pickLang(lang, "Q2 底層", "Q2")}
+                {pickLang(lang, "Q2 泛客", "Q2 Pan-Hakka")}
                 <span className="font-ipa text-[9px] tabular-nums">{substratumRows.length}</span>
                 <ArrowRight size={9} aria-hidden="true" />
               </button>

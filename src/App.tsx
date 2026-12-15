@@ -37,6 +37,7 @@ import type {
   MapPolygonDatum,
   MCFeatureSpec,
   MCValuesFile,
+  Q2Stratum,
   SurprisalFile,
 } from "./types/atlas";
 import { pickLang, subgroupLabel, t } from "./i18n/strings";
@@ -44,6 +45,7 @@ import {
   CATEGORICAL_PALETTE,
   OTHER_BUCKET_COLOR,
   OTHER_BUCKET_KEY,
+  Q2_STRATUM_COLORS,
   QUADRANT_COLORS,
   assignCategoryColors,
   formatReadingByScheme,
@@ -83,7 +85,7 @@ import { IsoglossPanel } from "./components/modes/IsoglossPanel";
 import { PhylogenyPanel } from "./components/modes/PhylogenyPanel";
 import type { PhylogenySubMode } from "./components/modes/PhylogenyPanel";
 import { DiachronyView } from "./components/modes/DiachronyView";
-import { SurprisalPanel } from "./components/modes/SurprisalPanel";
+import { Q2_STRATUM_META, SurprisalPanel } from "./components/modes/SurprisalPanel";
 import type { SurprisalTab } from "./components/modes/SurprisalPanel";
 import { QUADRANT_META, resolveQuadrantKey } from "./components/viz/SurprisalScatter";
 import type { QuadrantKey } from "./components/viz/SurprisalScatter";
@@ -404,6 +406,7 @@ export function App(): JSX.Element {
 
   /* --------------------------- Mode 5 state --------------------------- */
   const [surpTab, setSurpTab] = useState<SurprisalTab>("q2");
+  const [surpQ2Stratum, setSurpQ2Stratum] = useState<"all" | Q2Stratum>("all");
   const [activeSubstratumRank, setActiveSubstratumRank] = useState<number | null>(null);
   const [activeQuadrant, setActiveQuadrant] = useState<QuadrantKey | null>(null);
 
@@ -1107,15 +1110,16 @@ export function App(): JSX.Element {
       if (surpTab === "q2") {
         const count = surprisal.dialect_substratum_counts[d.slug] ?? 0;
         if (activeSubstratum && sharingSlugs) {
+          const sMeta = Q2_STRATUM_META[activeSubstratum.stratum];
           if (sharingSlugs.has(d.slug)) {
             return {
               ...base,
-              color: "#2A7B68",
+              color: sMeta.color,
               radius: 6.2,
               opacity: 1,
-              tooltipBadge: `Q2 · #${String(activeSubstratum.rank).padStart(2, "0")}`,
+              tooltipBadge: "Q2 · " + (lang === "en" ? sMeta.enShort : sMeta.zhShort),
               tooltipValue: activeSubstratum.example_ipa,
-              tooltipExtra: `${activeSubstratum.char} · ${activeSubstratum.mc_pos} · ${activeSubstratum.n_dialects} ${pickLang(lang, "點共享", "sharing dialects")}`,
+              tooltipExtra: `${activeSubstratum.char} · ${pickLang(lang, "普", "Mand.")} ${activeSubstratum.mandarin_pinyin} · ${activeSubstratum.mc_pos} · ${activeSubstratum.n_dialects} ${pickLang(lang, "點共享", "sharing dialects")}`,
               categoryKey: "q2-sharing",
               isHighlighted: true,
             };
@@ -1127,7 +1131,7 @@ export function App(): JSX.Element {
             opacity: 0.38,
             tooltipBadge:
               count > 0
-                ? `${count} ${pickLang(lang, "項底層共享", "substratum candidates")}`
+                ? `${count} ${pickLang(lang, "項泛客異讀", "pan-Hakka irregulars")}`
                 : pickLang(lang, "未共享此候選", "Not sharing this candidate"),
             tooltipExtra: d.location,
             categoryKey: "muted",
@@ -1140,8 +1144,8 @@ export function App(): JSX.Element {
           opacity: 0.84,
           tooltipBadge:
             count > 0
-              ? `${count} ${pickLang(lang, "項底層共享", "substratum candidates")}`
-              : pickLang(lang, "底層掃描", "Substratum scan"),
+              ? `${count} ${pickLang(lang, "項泛客異讀", "pan-Hakka irregulars")}`
+              : pickLang(lang, "泛客異讀掃描", "Pan-Hakka scan"),
           tooltipExtra: d.location,
           categoryKey: d.subgroup_short,
         };
@@ -1413,14 +1417,18 @@ export function App(): JSX.Element {
       : pickLang(lang, "語音距離", "Phonetic");
   const surpTabLabel =
     surpTab === "q2"
-      ? pickLang(lang, "Q2 底層異讀", "Q2 Substratum")
+      ? pickLang(lang, "Q2 泛客異讀", "Q2 Pan-Hakka")
       : surpTab === "q1"
         ? pickLang(lang, "Q1 上游勘誤", "Q1 QA Errors")
         : pickLang(lang, "Top-500 散點", "Top-500 Scatter");
   const surpPeekTitle =
     surpTab === "q2"
       ? activeSubstratumRow
-        ? `${surpTabLabel} · ${activeSubstratumRow.char}`
+        ? `${surpTabLabel} · ${activeSubstratumRow.char}${
+            lang === "en"
+              ? ` (${Q2_STRATUM_META[activeSubstratumRow.stratum].enShort})`
+              : `（${Q2_STRATUM_META[activeSubstratumRow.stratum].zhShort}）`
+          }`
         : `${surpTabLabel} (${data.surprisal.substratum.length})`
       : surpTab === "q1"
         ? `${surpTabLabel} (${data.surprisal.qa_rows.length})`
@@ -1428,10 +1436,8 @@ export function App(): JSX.Element {
   const surpPeekSub =
     surpTab === "q2"
       ? activeSubstratumRow
-        ? `${activeSubstratumRow.dialect_slugs.length} ${ui.common.points} · ${
-            activeSubstratumRow.shared_reflex || activeSubstratumRow.example_ipa
-          }`
-        : `${data.surprisal.substratum.length} ${pickLang(lang, "項候選", "candidates")}`
+        ? `${activeSubstratumRow.n_dialects} ${ui.common.points} · ${activeSubstratumRow.example_ipa} · ${pickLang(lang, "普", "Mand.")} ${activeSubstratumRow.mandarin_pinyin}`
+        : `${data.surprisal.substratum.length} ${pickLang(lang, "項 · 含現代推普與官話分層", "items · Mandarin-stratified")}`
       : surpTab === "q1"
         ? `${data.surprisal.qa_rows.length} ${pickLang(lang, "項勘誤", "anomalies")}`
         : activeQuadrantText ??
@@ -1523,6 +1529,8 @@ export function App(): JSX.Element {
           onActiveSubstratumChange={setActiveSubstratumRank}
           activeQuadrant={activeQuadrant}
           onActiveQuadrantChange={setActiveQuadrant}
+          q2Stratum={surpQ2Stratum}
+          onQ2StratumChange={setSurpQ2Stratum}
           selectedSlug={selectedSlug}
           onSelectDialect={handleSelectInspectorDialect}
           onFlyTo={isMobile ? handleMobileFlyTo : flyTo}
@@ -1745,11 +1753,18 @@ export function App(): JSX.Element {
                       className={[
                         "grid h-10 min-w-[46px] shrink-0 place-items-center rounded-xl border border-paper-border bg-paper px-2 font-mono text-[10.5px] font-semibold",
                         surpTab === "q2"
-                          ? "text-malachite"
+                          ? activeSubstratumRow
+                            ? ""
+                            : "text-malachite"
                           : surpTab === "q1"
                             ? "text-seal"
                             : "text-indigoAtlas",
                       ].join(" ")}
+                      style={
+                        surpTab === "q2" && activeSubstratumRow
+                          ? { color: Q2_STRATUM_COLORS[activeSubstratumRow.stratum] }
+                          : undefined
+                      }
                     >
                       {surpTab === "q2" ? "Q2" : surpTab === "q1" ? "Q1" : "500"}
                     </span>

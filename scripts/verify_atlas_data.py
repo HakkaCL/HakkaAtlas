@@ -102,7 +102,8 @@ QA_KEYS = {
 SUBSTRATUM_KEYS = {
     "rank", "char", "mc_pos", "n_dialects", "shared_reflex", "mc_expected",
     "mean_mc_surp", "mean_peer_surp", "global_share", "dialect_slugs",
-    "example_ipa",
+    "example_ipa", "stratum", "mandarin_pinyin", "diff_dims",
+    "mandarin_match_dims", "hist_1860_1926_ipa", "hist_attested_irregular",
 }
 TOP500_KEYS = {
     "rank", "dialect_slug", "dialect_name", "tier_label", "char", "raw_ipa",
@@ -862,6 +863,12 @@ def main(argv: list[str] | None = None) -> int:
             c.check(is_num(row[key]) and float(row[key]) >= 0, f"bad {key} at rank {row['rank']}")
         c.check(is_num(row["global_share"]) and 0 <= float(row["global_share"]) <= 1,
                 f"bad global_share at rank {row['rank']}")
+        c.check(row["stratum"] in {"native", "mandarin_modern", "mandarin_historical"},
+                f"bad stratum {row.get('stratum')!r} at rank {row['rank']}")
+        c.check(isinstance(row["mandarin_pinyin"], str) and bool(row["mandarin_pinyin"]),
+                f"bad mandarin_pinyin at rank {row['rank']}")
+        c.check(isinstance(row["hist_attested_irregular"], bool),
+                f"bad hist_attested_irregular at rank {row['rank']}")
     if substratum:
         first = substratum[0]
         c.check(first.get("char") == "拖", f"substratum[0].char = {first.get('char')!r}, expected 拖")
