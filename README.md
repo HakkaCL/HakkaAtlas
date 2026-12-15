@@ -39,11 +39,12 @@ HakkaAtlas/
       AtlasMap.tsx         # MapLibre 離線標準矢量地圖、弧線、凸包與浮窗
       DialectInspector.tsx # 方言詳情面板（含手機雙高度與吸頂頁籤）
       ComparatorDrawer.tsx # 多方言並排試紙與距離對比抽屜
+      AboutModal.tsx       # 關於與方法／來源／生態介紹視窗（支援 #about=1）
       modes/               # 字音／同言線／親緣與方言島／百年演變／驚奇度五模式面板
       viz/                 # 五度聲調圖、MDS、百年啞鈴圖、驚奇度散點圖等 SVG 組件
     assets/fonts/          # 自託管 SIL Charis 7.000 IPA WOFF2 子集與 OFL 授權
     data/loader.ts         # 128 分片字音按需載入器
-    __tests__/             # Vitest 單元測試（39 項）
+    __tests__/             # Vitest 單元測試（43 項）
   public/
     data/                  # 靜態編譯 JSON 與 128 個字音分片
     geo/                   # 離線標準中國行政區劃與自然地貌 GeoJSON
@@ -63,7 +64,7 @@ HakkaAtlas/
 npm install
 npm run dev       # 本機開發伺服器（http://localhost:5173）
 npm run typecheck # TypeScript 嚴格類型檢查
-npm test          # Vitest 測試套件（39 項）
+npm test          # Vitest 測試套件（43 項）
 npm run build     # 生產靜態打包 -> dist/
 ```
 

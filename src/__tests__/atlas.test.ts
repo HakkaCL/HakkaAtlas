@@ -55,6 +55,8 @@ import {
 } from "../components/modes/MobileCharOverlay";
 import type { MobileCharOverlayProps } from "../components/modes/MobileCharOverlay";
 import { SurprisalPanel } from "../components/modes/SurprisalPanel";
+import { AboutModal } from "../components/AboutModal";
+import { TopBar } from "../components/TopBar";
 import { useIsMobile } from "../utils/useIsMobile";
 import type {
   AtlasManifest,
@@ -1378,6 +1380,157 @@ describe("SurprisalPanel — Q2 Mandarin stratification", () => {
       expect(host.textContent).toContain("23 / 150");
       expect(host.textContent).toContain("拼");
       expect(host.textContent).toContain("礦");
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+      host.remove();
+    }
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/*  AboutModal & TopBar About entry                                    */
+/* ------------------------------------------------------------------ */
+
+describe("AboutModal & TopBar About trigger", () => {
+  const sampleManifest: AtlasManifest = {
+    version: "0.1.0",
+    dialects_total: 229,
+    dialects_modern: 225,
+    dialects_historical: 4,
+    mc_features_total: 105,
+    char_count_total: 17775,
+    char_shards: 128,
+    island_attributions: 82,
+    diachronic_tests: 459,
+    qa_anomalies: 189,
+    substratum_candidates: 150,
+    surprisal_audit_rows: 500,
+  };
+
+  it("returns empty markup when closed", () => {
+    const html = renderToStaticMarkup(
+      createElement(AboutModal, {
+        open: false,
+        lang: "zh",
+        manifest: sampleManifest,
+        onClose: vi.fn(),
+        onSelectMode: vi.fn(),
+      })
+    );
+    expect(html).toBe("");
+  });
+
+  it("renders bilingual coverage metrics, 5 modes, sources, ecosystem links, and BibTeX", () => {
+    const htmlZh = renderToStaticMarkup(
+      createElement(AboutModal, {
+        open: true,
+        lang: "zh",
+        manifest: sampleManifest,
+        onClose: vi.fn(),
+        onSelectMode: vi.fn(),
+      })
+    );
+    expect(htmlZh).toContain("客家方言數字地圖集");
+    expect(htmlZh).toContain("229");
+    expect(htmlZh).toContain("17,775");
+    expect(htmlZh).toContain("105");
+    expect(htmlZh).toContain("189 + 150");
+    expect(htmlZh).toContain("五大探索模式");
+    expect(htmlZh).toContain("DataV.GeoAtlas");
+    expect(htmlZh).toContain("https://github.com/HakkaCL/Hakka-CLDF");
+    expect(htmlZh).toContain("https://hakkacl.github.io/rime-hakka-web/");
+    expect(htmlZh).toContain("@misc{huang2026hakkacldf");
+
+    const htmlEn = renderToStaticMarkup(
+      createElement(AboutModal, {
+        open: true,
+        lang: "en",
+        manifest: sampleManifest,
+        onClose: vi.fn(),
+        onSelectMode: vi.fn(),
+      })
+    );
+    expect(htmlEn).toContain("Digital Linguistic Atlas of Hakka");
+    expect(htmlEn).toContain("Five Exploration Modes");
+    expect(htmlEn).toContain("Factual-Only Copyright Firewall");
+    expect(htmlEn).toContain("Copy BibTeX");
+  });
+
+  it("jumps directly to a selected mode and closes when a mode card is clicked", async () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const root: Root = createRoot(host);
+    const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    env.IS_REACT_ACT_ENVIRONMENT = true;
+    const onClose = vi.fn();
+    const onSelectMode = vi.fn();
+
+    try {
+      await act(async () => {
+        root.render(
+          createElement(AboutModal, {
+            open: true,
+            lang: "zh",
+            manifest: sampleManifest,
+            onClose,
+            onSelectMode,
+          })
+        );
+      });
+
+      const isoglossBtn = Array.from(host.querySelectorAll("button")).find(
+        (el) =>
+          (el.textContent ?? "").includes("同言線") && (el.textContent ?? "").includes("前往探索")
+      );
+      expect(isoglossBtn).toBeTruthy();
+
+      await act(async () => {
+        isoglossBtn!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      });
+      expect(onSelectMode).toHaveBeenCalledWith("isogloss");
+      expect(onClose).toHaveBeenCalledTimes(1);
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+      host.remove();
+    }
+  });
+
+  it("renders TopBar About button and triggers onToggleAbout", async () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const root: Root = createRoot(host);
+    const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    env.IS_REACT_ACT_ENVIRONMENT = true;
+    const onToggleAbout = vi.fn();
+
+    try {
+      await act(async () => {
+        root.render(
+          createElement(TopBar, {
+            mode: "char",
+            onModeChange: vi.fn(),
+            lang: "zh",
+            onLangChange: vi.fn(),
+            basemap: "editorial",
+            onBasemapChange: vi.fn(),
+            onToggleComparator: vi.fn(),
+            onExportPng: vi.fn(),
+            aboutOpen: false,
+            onToggleAbout,
+          })
+        );
+      });
+
+      const aboutBtn = host.querySelector<HTMLButtonElement>('button[aria-label="關於"]');
+      expect(aboutBtn).toBeTruthy();
+      await act(async () => {
+        aboutBtn!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      });
+      expect(onToggleAbout).toHaveBeenCalledTimes(1);
     } finally {
       await act(async () => {
         root.unmount();

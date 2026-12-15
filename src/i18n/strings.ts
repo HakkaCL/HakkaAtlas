@@ -30,6 +30,8 @@ export interface UiStrings {
     langZh: string;
     langEn: string;
     langToggleLabel: string;
+    about: string;
+    aboutHint: string;
   };
   modes: Record<AtlasMode, { label: string; short: string; subtitle: string }>;
   regions: Record<RegionPresetKey, string>;
@@ -267,6 +269,76 @@ export interface UiStrings {
     mapUnavailable: string;
     mapUnavailableHint: string;
   };
+  about: {
+    dialogLabel: string;
+    eyebrow: string;
+    tagline: string;
+    lead: string;
+    openMode: string;
+    navOverview: string;
+    navModes: string;
+    navMethod: string;
+    navSources: string;
+    navEcosystem: string;
+    statsTitle: string;
+    statDialectsLabel: string;
+    statDialectsSub: string;
+    statCharsLabel: string;
+    statCharsSub: string;
+    statFeaturesLabel: string;
+    statFeaturesSub: string;
+    statIslandsLabel: string;
+    statIslandsSub: string;
+    statDiachronyLabel: string;
+    statDiachronySub: string;
+    statSurprisalLabel: string;
+    statSurprisalSub: string;
+    modesTitle: string;
+    modesIntro: string;
+    modeDescChar: string;
+    modeDescIsogloss: string;
+    modeDescPhylogeny: string;
+    modeDescDiachrony: string;
+    modeDescSurprisal: string;
+    tipsTitle: string;
+    tipInspector: string;
+    tipComparator: string;
+    tipExport: string;
+    methodTitle: string;
+    notationTitle: string;
+    notationIpa: string;
+    notationHpp: string;
+    notationChao: string;
+    firewallTitle: string;
+    firewallBody: string;
+    sourcesTitle: string;
+    sourcesColLayer: string;
+    sourcesColScope: string;
+    sourcesColUpstream: string;
+    sourcesColLicense: string;
+    cartographyTitle: string;
+    cartographyBody: string;
+    typographyTitle: string;
+    typographyBody: string;
+    ecosystemTitle: string;
+    ecosystemIntro: string;
+    linkAtlasRepo: string;
+    linkAtlasRepoDesc: string;
+    linkCldf: string;
+    linkCldfDesc: string;
+    linkHakka: string;
+    linkHakkaDesc: string;
+    linkImeWeb: string;
+    linkImeWebDesc: string;
+    linkReport: string;
+    linkReportDesc: string;
+    linkOrg: string;
+    linkOrgDesc: string;
+    citationTitle: string;
+    copyBibtex: string;
+    copied: string;
+    footerNote: string;
+  };
 }
 
 const ZH: UiStrings = {
@@ -288,6 +360,8 @@ const ZH: UiStrings = {
     langZh: "繁",
     langEn: "EN",
     langToggleLabel: "切換介面語言",
+    about: "關於",
+    aboutHint: "關於 HakkaAtlas：資料來源、方法說明與開源生態",
   },
   modes: {
     char: { label: "字音地圖", short: "字音", subtitle: "字音對照與方音分佈" },
@@ -632,6 +706,76 @@ const ZH: UiStrings = {
     mapUnavailable: "無法啟動地圖繪製引擎",
     mapUnavailableHint: "請確認瀏覽器支援 WebGL 後重新整理頁面。",
   },
+  about: {
+    dialogLabel: "關於 HakkaAtlas 客家方言數字地圖集",
+    eyebrow: "HakkaCL 開源方言計量基礎設施",
+    tagline: "全離線、免後端的客家話與畬話互動數字地圖集",
+    lead: "HakkaAtlas 基於開放授權的 Hakka-CLDF 比較數據集與 PyHakka 音韻引擎編譯而成，將橫跨閩粵贛原鄉、臺灣、川渝、廣西、海南與東南亞的 229 個客家與畬話方言點（含 1860–1926 歷史文獻斷面）濃縮為可即時檢索、對比與匯出的互動輿圖，面向客家母語者、學習者與歷史語言學研究者。",
+    openMode: "前往探索",
+    navOverview: "概覽",
+    navModes: "五大模式",
+    navMethod: "記音與方法",
+    navSources: "資料與授權",
+    navEcosystem: "生態與引用",
+    statsTitle: "語料規模",
+    statDialectsLabel: "方言點",
+    statDialectsSub: "{modern} 現代點＋{hist} 歷史斷面（含 16 畬話、42 嚴格方言島）",
+    statCharsLabel: "漢字音庫",
+    statCharsSub: "{shards} 靜態分片按需載入，內置簡繁橋接",
+    statFeaturesLabel: "中古音類特徵",
+    statFeaturesSub: "《廣韻》聲母、韻母、韻尾、聲調與標誌性同言線",
+    statIslandsLabel: "方言島溯源",
+    statIslandsSub: "七原鄉 NNLS 祖源混合、祖語保留與官／粵／閩接觸",
+    statDiachronyLabel: "歷時音變檢驗",
+    statDiachronySub: "新安、梅縣、汀州三條 1860–2024 跨世紀實時軸線",
+    statSurprisalLabel: "質檢與異讀",
+    statSurprisalSub: "{qa} 條上游勘誤候選＋{sub} 條泛客異讀（含推普三層剝離）",
+    modesTitle: "五大探索模式",
+    modesIntro: "點選任一模式卡片即可直接切換至對應地圖視圖，所有狀態均寫入網址雜湊，方便分享或引用特定視角。",
+    modeDescChar: "輸入簡繁漢字即時查詢全區讀音，可按聲母、韻母、韻尾、聲調或完整音節著色，支援 IPA、H++ 與五度調值切換、圖例點選隔離及疊加 1860–1926 四個歷史斷面。",
+    modeDescIsogloss: "檢視 105 項中古音類演變分佈（含古全濁送氣、曉匣合口、泥來分合、入聲韻尾等 8 項標誌性預設），可疊加同言線凸包輪廓並查看各狀態支持比例。",
+    modeDescPhylogeny: "任選 225 個現代點繪製 96 項分支特徵或 CLTS 語音距離漸層場、Top-K 親緣弧線與二維 MDS；另可切換 82 個方言島檢視七大原鄉祖源比例與接觸生態。",
+    modeDescDiachrony: "在嚴格非合併的新安—惠陽—香港（1860–2024）、梅縣（1900–2020）與汀州—長汀（1919–2023）三條軸線上，檢驗百年實時音變與雙向詞頻擴散。",
+    modeDescSurprisal: "以「中古音 × 鄰點共識」二維驚奇度模型檢視 150 條泛客非常規異讀（區分 52 條固有底層、23 條現代推普與 75 條官話共向俗讀）及 189 條經逐行核驗的 MCPDict 候選勘誤。",
+    tipsTitle: "互動小貼士",
+    tipInspector: "點擊地圖上任意方言點，即可展開詳情面板檢視 SVG 五度聲調曲線、計量診斷、中古特徵與最近鄰 Top 5。",
+    tipComparator: "在詳情面板或頂欄「對比」中釘選最多 4 個方言點，即可展開對比試紙，輸入任意漢字即時並排比對讀音與兩兩距離。",
+    tipExport: "頂欄可隨時切換「紙紋輿圖」與「極簡圖版」兩種全離線矢量底圖，並一鍵合成高解析度出版級 PNG 圖版。",
+    methodTitle: "記音方案與版權防火牆",
+    notationTitle: "三套同步記音方案",
+    notationIpa: "IPA（國際音標）：以 CLTS 4.0.2 BIPA 規範化並由自託管 SIL Charis 7.000 子集字型渲染，完整支援 ŋ̍、m̩、ã、ɿ、ʅ、ȵ 等漢語方言音標與附加符號定位。",
+    notationHpp: "H++（擴展客家語拼音）：HakkaCL 跨腔統一音位拼寫，透過 PyHakka 為全部 212 個 MCPDict 方言點自動推導（覆蓋率 99.997%），方便日常查讀與輸入法銜接。",
+    notationChao: "五度調值（Chao Value）：嚴格解耦歷史調類編號（1–8）與趙元任五度調值上標（如 ⁴⁴ / ¹¹ / ³¹ / ⁵³），避免不同田調體例混算。",
+    firewallTitle: "純事實版權防火牆",
+    firewallBody: "本站全部靜態數據均嚴格遵守「僅事實、零版權散文」原則：僅包含客觀字音讀法、中古音韻分類與計算所得之方言計量指標，不含任何受版權保護辭書的釋義、普通話對譯或例句，亦不載入受限書目詞表。",
+    sourcesTitle: "資料來源、底圖與授權",
+    sourcesColLayer: "資料分層",
+    sourcesColScope: "涵蓋規模",
+    sourcesColUpstream: "上游來源",
+    sourcesColLicense: "授權",
+    cartographyTitle: "全離線標準底圖",
+    cartographyBody: "中國行政區劃（省界、港澳、臺灣含釣魚島與赤尾嶼、海南及南海諸島與十段線）由阿里雲 DataV.GeoAtlas（areas_v3）編譯；周邊純自然海岸線與水系源自 Natural Earth 1:50m（Public Domain）。全程零外部瓦片請求，海內外皆可高速瀏覽。",
+    typographyTitle: "字型與程式碼授權",
+    typographyBody: "程式碼採 MIT License 開源；音標字型 HakkaAtlas IPA 改製自 SIL Global Charis 7.000（SIL OFL 1.1），擴展 B 區「𠊎」（U+2028E）字形子集源自 HanaMinB（SIL OFL 1.1）。",
+    ecosystemTitle: "HakkaCL 開源生態與參與",
+    ecosystemIntro: "HakkaAtlas 是客家話計算語言學工作組（HakkaCL）開源工具鏈的一部分。歡迎指出字音錯漏、補充地方異讀，或一起參與客家話語料與語音建設。",
+    linkAtlasRepo: "HakkaAtlas 原始碼",
+    linkAtlasRepoDesc: "檢視前端架構、資料編譯腳本與完整 NOTICE 授權說明",
+    linkCldf: "Hakka-CLDF (v0.1.0)",
+    linkCldfDesc: "231 開放授權方言點 CLDF 1.2 比較數據集與 E1–E4 計量流水線",
+    linkHakka: "PyHakka / hakka",
+    linkHakkaDesc: "多腔 G2P、音標互轉、連讀變調與純標準庫計量工具庫（Python / JS / Rust）",
+    linkImeWeb: "客家話網頁輸入法",
+    linkImeWebDesc: "rime-hakka-web 免安裝十腔線上試打，直接體驗擴展客拼整句輸入",
+    linkReport: "回報字音錯誤／補充異讀",
+    linkReportDesc: "發現某方言點讀音有誤或缺漏？在 GitHub 開啟 Issue 協助校訂",
+    linkOrg: "HakkaCL 組織主頁",
+    linkOrgDesc: "瀏覽全部客家話字表、詞表、《切韻》推導與 Rime 輸入法專案",
+    citationTitle: "學術引用（BibTeX）",
+    copyBibtex: "複製 BibTeX",
+    copied: "已複製",
+    footerNote: "HakkaAtlas · 客家話計算語言學工作組（HakkaCL）· MIT License",
+  },
 };
 
 const EN: UiStrings = {
@@ -653,6 +797,8 @@ const EN: UiStrings = {
     langZh: "繁",
     langEn: "EN",
     langToggleLabel: "Switch interface language",
+    about: "About",
+    aboutHint: "About HakkaAtlas: data sources, methodology, and open ecosystem",
   },
   modes: {
     char: { label: "Sound Map", short: "Sounds", subtitle: "Character readings and dialect reflexes" },
@@ -1004,6 +1150,76 @@ const EN: UiStrings = {
     dataLoad: "Failed to load atlas data",
     mapUnavailable: "Unable to initialise the map renderer",
     mapUnavailableHint: "Please check that WebGL is enabled in your browser, then reload.",
+  },
+  about: {
+    dialogLabel: "About HakkaAtlas — Digital Linguistic Atlas of Hakka",
+    eyebrow: "HakkaCL Open Dialectology Infrastructure",
+    tagline: "Offline-First Interactive Digital Linguistic Atlas of Hakka & She",
+    lead: "Compiled from the open-license Hakka-CLDF comparative dataset and the PyHakka phonology engine, HakkaAtlas maps 229 Hakka and She varieties across the Min–Yue–Gan heartland, Taiwan, Sichuan–Chongqing, Guangxi, Hainan, and Southeast Asia (including 1860–1926 historical records) for speakers, learners, and historical linguists.",
+    openMode: "Explore",
+    navOverview: "Overview",
+    navModes: "5 Modes",
+    navMethod: "Notation",
+    navSources: "Sources",
+    navEcosystem: "Ecosystem",
+    statsTitle: "Atlas Coverage",
+    statDialectsLabel: "Varieties",
+    statDialectsSub: "{modern} modern + {hist} historical (16 She, 42 strict islands)",
+    statCharsLabel: "Characters",
+    statCharsSub: "{shards} static on-demand shards with built-in Simp/Trad bridge",
+    statFeaturesLabel: "MC Features",
+    statFeaturesSub: "Guangyun initials, finals, codas, tones & iconic isoglosses",
+    statIslandsLabel: "Migration Islands",
+    statIslandsSub: "7-homeland NNLS admixture, founder retention & contact indices",
+    statDiachronyLabel: "Diachronic Tests",
+    statDiachronySub: "3 non-pooled 1860–2024 real-time axes (Xin'an, Meixian, Tingzhou)",
+    statSurprisalLabel: "QA & Irregulars",
+    statSurprisalSub: "{qa} line-verified upstream fixes + {sub} Mandarin-stratified Q2 forms",
+    modesTitle: "Five Exploration Modes",
+    modesIntro: "Click any card below to jump straight into that mode. Every view syncs to the URL hash so you can bookmark or share exact plates.",
+    modeDescChar: "Look up 17,775 characters (Simplified or Traditional), color varieties by onset, rhyme, coda, tone, or full syllable, switch between IPA, H++, and Chao pitch values, isolate reflexes via the legend, and overlay 1860–1926 historical strata.",
+    modeDescIsogloss: "Inspect 105 Middle Chinese phonological innovations (including 8 iconic presets such as voiced-obstruent aspiration, n/l merger, and stop-coda retention) with state proportion bars and optional convex-hull contours.",
+    modeDescPhylogeny: "Pick any of 225 modern varieties to map 96-feature cladistic or CLTS phonetic distance fields, Top-K affinity arcs, and linked 2-D MDS; or switch to 82 migration islands to inspect 7-homeland ancestry weights and contact ecology.",
+    modeDescDiachrony: "Track 164 years of real-time sound change and bidirectional lexical diffusion across three strictly non-pooled longitudinal axes: Xin'an–Huiyang–HK (1860–2024), Meixian (1900–2020), and Tingzhou–Changting (1919–2023).",
+    modeDescSurprisal: "Explore 150 pan-Hakka non-Guangyun readings stratified against Putonghua and 1860–1926 texts (52 native/archaic, 23 modern Putonghua, 75 historical Guanhua-aligned), alongside 189 line-verified MCPDict correction candidates.",
+    tipsTitle: "Interactive Tips",
+    tipInspector: "Click any dot on the map to open the Dialect Inspector with an SVG five-level tone contour chart, dialectometric diagnostics, Middle Chinese profile, and Top-5 nearest kin.",
+    tipComparator: "Pin up to 4 varieties from the Inspector or Top Bar to open the side-by-side Comparator for pairwise distance matrices, iconic divergences, and live multi-character reading probes.",
+    tipExport: "Toggle between the warm Paper Atlas and Clean Plate offline basemaps anytime, and export publication-ready high-resolution PNG map sheets in one click.",
+    methodTitle: "Transcription Schemes & Copyright Firewall",
+    notationTitle: "Three Synchronized Schemes",
+    notationIpa: "IPA: Standardized to CLTS 4.0.2 BIPA and rendered with a self-hosted SIL Charis 7.000 subset preserving full OpenType mark anchoring for Sinological symbols (ŋ̍, m̩, ã, ɿ, ʅ, ȵ).",
+    notationHpp: "H++ (Hakka Pinyin Plus): Unified cross-dialect phonemic orthography automatically derived via PyHakka across all 212 MCPDict varieties (99.997% coverage) for everyday reading and IME interoperability.",
+    notationChao: "Chao Five-Level Pitch: Strictly decouples historical tone categories (1–8) from superscript five-level pitch values (e.g., ⁴⁴ / ¹¹ / ³¹ / ⁵³) to avoid mixing incompatible fieldwork conventions.",
+    firewallTitle: "Factual-Only Copyright Firewall",
+    firewallBody: "All bundled static datasets enforce a strict factual-only policy: only objective character pronunciations, historical phonological classifications, and computed dialectometric metrics are included—zero copyrighted dictionary definitions, prose glosses, example sentences, or restricted lexical compilations.",
+    sourcesTitle: "Data Sources, Cartography & Licenses",
+    sourcesColLayer: "Layer",
+    sourcesColScope: "Scope",
+    sourcesColUpstream: "Upstream Source",
+    sourcesColLicense: "License",
+    cartographyTitle: "100% Offline Vector Basemap",
+    cartographyBody: "Standard China administrative boundaries (provinces, Hong Kong & Macau SARs, Taiwan incl. Diaoyu & Chiwei Islands, Hainan & South China Sea islands, and ten-dash line) are compiled from DataV.GeoAtlas (areas_v3); surrounding physical coastlines and rivers derive from Natural Earth 1:50m (Public Domain). Zero external tile requests.",
+    typographyTitle: "Code & Typography Licenses",
+    typographyBody: "Application source code is MIT-licensed. The bundled HakkaAtlas IPA font is subsetted from SIL Global Charis 7.000 (SIL OFL 1.1), and the CJK Ext-B glyph 𠊎 (U+2028E) is subsetted from HanaMinB (SIL OFL 1.1).",
+    ecosystemTitle: "HakkaCL Ecosystem & Contributions",
+    ecosystemIntro: "HakkaAtlas is part of the Hakka Computational Linguistics (HakkaCL) open-source ecosystem. Contributions, pronunciation corrections, and fieldwork feedback are warmly welcome.",
+    linkAtlasRepo: "HakkaAtlas Repository",
+    linkAtlasRepoDesc: "Browse frontend code, static data compilers, and full NOTICE attributions",
+    linkCldf: "Hakka-CLDF (v0.1.0)",
+    linkCldfDesc: "Open 231-variety CLDF 1.2 comparative dataset and deterministic E1–E4 pipelines",
+    linkHakka: "PyHakka / hakka",
+    linkHakkaDesc: "Multi-dialect G2P, romanization conversion, tone sandhi & dialectometry (Python / JS / Rust)",
+    linkImeWeb: "Hakka Web IME",
+    linkImeWebDesc: "Try rime-hakka-web online across 10 Hakka dialects with zero installation",
+    linkReport: "Report an Error / Submit Variant",
+    linkReportDesc: "Spot a misrecorded pronunciation or missing variant? Open a GitHub issue to help refine the atlas",
+    linkOrg: "HakkaCL Organization",
+    linkOrgDesc: "Explore all open Hakka character/word tables, Qieyun derivers, and Rime schemas",
+    citationTitle: "Academic Citation (BibTeX)",
+    copyBibtex: "Copy BibTeX",
+    copied: "Copied",
+    footerNote: "HakkaAtlas · Hakka Computational Linguistics (HakkaCL) · MIT License",
   },
 };
 

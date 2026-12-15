@@ -5,6 +5,7 @@ import {
   Compass,
   GitBranch,
   History,
+  Info,
   Languages,
   Map as MapIcon,
   ScrollText,
@@ -28,6 +29,8 @@ export interface TopBarProps {
   onToggleComparator: () => void;
   onExportPng: () => void;
   exporting?: boolean;
+  aboutOpen?: boolean;
+  onToggleAbout?: () => void;
 }
 
 const MODE_ORDER: AtlasMode[] = ["char", "isogloss", "phylogeny", "diachrony", "surprisal"];
@@ -53,17 +56,26 @@ export function TopBar({
   onToggleComparator,
   onExportPng,
   exporting = false,
+  aboutOpen = false,
+  onToggleAbout,
 }: TopBarProps): JSX.Element {
   const ui = t(lang);
   const count = pinnedCount ?? pinnedSlugs?.length ?? 0;
 
   return (
     <header className="relative z-30 flex h-[48px] shrink-0 items-center justify-between gap-2 border-b border-paper-border bg-paper-elevated/95 px-2.5 backdrop-blur-md sm:px-3.5 md:h-[52px] md:px-3">
-      {/* Brand: vermilion seal + serif title */}
-      <div className="flex min-w-0 shrink-0 items-center gap-2 md:gap-2.5">
+      {/* Brand: vermilion seal + serif title (clicking opens About) */}
+      <button
+        type="button"
+        onClick={onToggleAbout}
+        disabled={!onToggleAbout}
+        title={ui.topbar.aboutHint}
+        aria-label={ui.topbar.aboutHint}
+        className="group flex min-w-0 shrink-0 items-center gap-2 rounded-lg text-left transition-opacity hover:opacity-90 disabled:cursor-default md:gap-2.5"
+      >
         <div
           aria-hidden="true"
-          className="grid h-[26px] w-[26px] shrink-0 place-items-center rounded-[6px] bg-seal font-serif text-[14px] font-semibold leading-none text-paper-elevated shadow-atlasSm ring-1 ring-inset ring-white/15 md:h-8 md:w-8 md:rounded-[7px] md:text-[17px]"
+          className="grid h-[26px] w-[26px] shrink-0 place-items-center rounded-[6px] bg-seal font-serif text-[14px] font-semibold leading-none text-paper-elevated shadow-atlasSm ring-1 ring-inset ring-white/15 transition-transform duration-150 group-hover:scale-[1.03] md:h-8 md:w-8 md:rounded-[7px] md:text-[17px]"
         >
           客
         </div>
@@ -80,7 +92,7 @@ export function TopBar({
             {ui.brand.subtitle}
           </span>
         </div>
-      </div>
+      </button>
 
       {/* Center: 5-mode pill switcher */}
       <nav
@@ -259,6 +271,26 @@ export function TopBar({
           <Camera size={14} strokeWidth={1.9} aria-hidden="true" />
           <span className="hidden xl:inline">{lang === "en" ? "PNG" : ui.topbar.exportPng}</span>
         </button>
+
+        {/* About */}
+        {onToggleAbout && (
+          <button
+            type="button"
+            onClick={onToggleAbout}
+            aria-pressed={aboutOpen}
+            aria-label={ui.topbar.about}
+            title={ui.topbar.aboutHint}
+            className={[
+              "inline-flex h-8 w-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border px-0 text-[12px] font-medium transition-all duration-150 md:w-auto md:px-2.5",
+              aboutOpen
+                ? "border-seal/40 bg-seal-soft/70 text-seal shadow-atlasSm"
+                : "border-paper-border bg-paper-elevated/70 text-ink-secondary hover:border-seal/40 hover:text-seal",
+            ].join(" ")}
+          >
+            <Info size={14} strokeWidth={1.9} aria-hidden="true" />
+            <span className="hidden xl:inline">{ui.topbar.about}</span>
+          </button>
+        )}
       </div>
     </header>
   );

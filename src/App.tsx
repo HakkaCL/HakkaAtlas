@@ -68,6 +68,7 @@ import {
   lookupCharData,
 } from "./data/loader";
 import { TopBar } from "./components/TopBar";
+import { AboutModal } from "./components/AboutModal";
 import { MobileBottomNav } from "./components/MobileBottomNav";
 import { AtlasMap } from "./components/AtlasMap";
 import { DialectInspector } from "./components/DialectInspector";
@@ -308,6 +309,9 @@ export function App(): JSX.Element {
   const isMobile = useIsMobile();
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const [comparatorOpen, setComparatorOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState<boolean>(
+    () => parseHashParams().get("about") === "1"
+  );
   const [exporting, setExporting] = useState(false);
   const [flyToTarget, setFlyToTarget] = useState<{
     lon: number;
@@ -478,10 +482,14 @@ export function App(): JSX.Element {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, mode]);
 
-  // Escape closes the mobile sheet first, then the Inspector, then the Comparator drawer.
+  // Escape closes About first, then the mobile sheet, Inspector, and Comparator drawer.
   useEffect(() => {
     const handleKey = (event: KeyboardEvent): void => {
       if (event.key !== "Escape") return;
+      if (aboutOpen) {
+        setAboutOpen(false);
+        return;
+      }
       if (mobileSheetOpen) {
         setMobileSheetOpen(false);
         return;
@@ -494,7 +502,7 @@ export function App(): JSX.Element {
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [selectedSlug, comparatorOpen, mobileSheetOpen]);
+  }, [aboutOpen, selectedSlug, comparatorOpen, mobileSheetOpen]);
 
   // Never leave the mobile control sheet mounted after rotating to desktop.
   useEffect(() => {
@@ -513,6 +521,7 @@ export function App(): JSX.Element {
     }
     if (selectedSlug) params.set("slug", selectedSlug);
     if (mode === "phylogeny" && focalSlug !== "meixian") params.set("focal", focalSlug);
+    if (aboutOpen) params.set("about", "1");
     const query = params.toString();
     const nextHash = query ? `#${query}` : "";
     if (window.location.hash !== nextHash) {
@@ -522,7 +531,7 @@ export function App(): JSX.Element {
         `${window.location.pathname}${window.location.search}${nextHash}`
       );
     }
-  }, [mode, lang, basemap, selectedChar, selectedSlug, focalSlug]);
+  }, [mode, lang, basemap, selectedChar, selectedSlug, focalSlug, aboutOpen]);
 
   // Keep in sync when the user edits the URL hash directly.
   useEffect(() => {
@@ -550,6 +559,7 @@ export function App(): JSX.Element {
       if (nextSlug !== null) setSelectedSlug(nextSlug.trim() || null);
       const nextFocal = params.get("focal");
       if (nextFocal && nextFocal.trim()) setFocalSlug(nextFocal.trim());
+      setAboutOpen(params.get("about") === "1");
     };
     window.addEventListener("hashchange", handleHashChange);
     return () => window.removeEventListener("hashchange", handleHashChange);
@@ -1553,6 +1563,8 @@ export function App(): JSX.Element {
         onToggleComparator={handleToggleComparator}
         onExportPng={handleExportPng}
         exporting={exporting}
+        aboutOpen={aboutOpen}
+        onToggleAbout={() => setAboutOpen((prev) => !prev)}
       />
 
       {mode === "diachrony" ? (
@@ -1869,6 +1881,15 @@ export function App(): JSX.Element {
 
       {/* Phone bottom tab bar (hidden from md upwards) */}
       <MobileBottomNav mode={mode} onModeChange={handleModeChange} lang={lang} />
+
+      {/* About dialog / archival monograph sheet */}
+      <AboutModal
+        open={aboutOpen}
+        lang={lang}
+        manifest={data.manifest}
+        onClose={() => setAboutOpen(false)}
+        onSelectMode={handleModeChange}
+      />
     </div>
   );
 }
