@@ -108,6 +108,8 @@ export interface UiStrings {
       soundTitle: string;
       soundHint: string;
       soundDialect: string;
+      soundDialectSearchPlaceholder: string;
+      soundDialectNoMatch: string;
       soundQueryLabel: string;
       soundQueryPlaceholder: string;
       soundNeedFilter: string;
@@ -581,6 +583,8 @@ const ZH: UiStrings = {
       soundTitle: "單方言同音字",
       soundHint: "選一個方言點，輸入 IPA 或 H++ 音節（精確優先，找不到再作包含比對），或按聲韻調篩選。",
       soundDialect: "方言點",
+      soundDialectSearchPlaceholder: "輸入名稱、代碼或地點篩選…",
+      soundDialectNoMatch: "找不到符合的方言點",
       soundQueryLabel: "音節（IPA 或 H++）",
       soundQueryPlaceholder: "輸入音節，如 ŋi2 或 ngi2…",
       soundNeedFilter: "輸入音節或選擇聲韻調條件",
@@ -1062,6 +1066,8 @@ const EN: UiStrings = {
       soundTitle: "Homophones in one variety",
       soundHint: "Choose a variety, then type an IPA or H++ syllable (exact match first, substring fallback), or filter by onset/rhyme/tone.",
       soundDialect: "Variety",
+      soundDialectSearchPlaceholder: "Filter by name, slug, or place…",
+      soundDialectNoMatch: "No matching varieties",
       soundQueryLabel: "Syllable (IPA or H++)",
       soundQueryPlaceholder: "Type a syllable, e.g. ŋi2 or ngi2…",
       soundNeedFilter: "Type a syllable or choose an onset/rhyme/tone filter",

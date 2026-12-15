@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { JSX, ReactNode } from "react";
 import type {
   CharIndexFile,
@@ -58,6 +58,190 @@ function LookupSelect({
         {children}
       </select>
     </label>
+  );
+}
+
+function DialectCombobox({
+  lang,
+  dialects,
+  value,
+  onChange,
+  label,
+  placeholder,
+  noMatch,
+}: {
+  lang: Lang;
+  dialects: DialectRecord[];
+  value: string;
+  onChange: (slug: string) => void;
+  label: string;
+  placeholder: string;
+  noMatch: string;
+}): JSX.Element {
+  const ui = t(lang);
+  const listId = useId();
+  const listRef = useRef<HTMLUListElement | null>(null);
+  const selected = dialects.find((dialect) => dialect.slug === value) ?? null;
+  const selectedLabel = selected?.name_trad ?? "";
+  const [query, setQuery] = useState(selectedLabel);
+  const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+
+  useEffect(() => {
+    setQuery(selected?.name_trad ?? "");
+  }, [selected?.slug]);
+
+  const normalizedQuery = query.trim().toLowerCase();
+  const isCurrentLabel =
+    normalizedQuery !== "" && normalizedQuery === selectedLabel.toLowerCase();
+  const filtered = useMemo(() => {
+    if (!normalizedQuery || isCurrentLabel) return dialects;
+    return dialects.filter((dialect) => {
+      const haystack = [
+        dialect.name_trad,
+        dialect.name_simp,
+        dialect.slug,
+        dialect.location,
+        dialect.subgroup_short,
+        dialect.subgroup_en,
+        ui.tiers[dialect.tier] ?? dialect.tier,
+      ]
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(normalizedQuery);
+    });
+  }, [dialects, normalizedQuery, isCurrentLabel, ui.tiers]);
+
+  useEffect(() => {
+    setActiveIndex(0);
+  }, [normalizedQuery]);
+
+  useEffect(() => {
+    if (!open) return;
+    const node = listRef.current?.querySelector<HTMLElement>(
+      `[data-option-index="${Math.min(activeIndex, filtered.length - 1)}"]`,
+    );
+    node?.scrollIntoView?.({ block: "nearest" });
+  }, [activeIndex, filtered.length, open]);
+
+  const choose = (dialect: DialectRecord): void => {
+    onChange(dialect.slug);
+    setQuery(dialect.name_trad);
+    setOpen(false);
+    setActiveIndex(0);
+  };
+
+  const activeOption = open ? filtered[activeIndex] : undefined;
+
+  return (
+    <div className="relative">
+      <label className="block">
+        <span className="mb-0.5 block text-[9.5px] font-medium text-ink-muted">{label}</span>
+        <input
+          type="text"
+          role="combobox"
+          aria-expanded={open}
+          aria-controls={listId}
+          aria-autocomplete="list"
+          aria-activedescendant={
+            activeOption ? `${listId}-${Math.min(activeIndex, filtered.length - 1)}` : undefined
+          }
+          aria-label={label}
+          autoComplete="off"
+          spellCheck={false}
+          value={query}
+          placeholder={placeholder}
+          onFocus={(event) => {
+            setOpen(true);
+            if (event.currentTarget.value === selectedLabel) event.currentTarget.select();
+          }}
+          onClick={(event) => {
+            setOpen(true);
+            if (event.currentTarget.value === selectedLabel) event.currentTarget.select();
+          }}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setOpen(true);
+          }}
+          onBlur={() => {
+            setOpen(false);
+            setQuery(selectedLabel);
+            setActiveIndex(0);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowDown") {
+              event.preventDefault();
+              if (!open) {
+                setOpen(true);
+                setActiveIndex(0);
+              } else {
+                setActiveIndex((index) => Math.min(filtered.length - 1, index + 1));
+              }
+            } else if (event.key === "ArrowUp") {
+              event.preventDefault();
+              setActiveIndex((index) => Math.max(0, index - 1));
+            } else if (event.key === "Enter" && open) {
+              event.preventDefault();
+              if (activeOption) choose(activeOption);
+            } else if (event.key === "Escape") {
+              event.preventDefault();
+              setOpen(false);
+              setQuery(selectedLabel);
+              setActiveIndex(0);
+            }
+          }}
+          className="atlas-input h-8 w-full px-2 font-serif text-[12px]"
+        />
+      </label>
+
+      {open && (
+        <div className="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-lg border border-paper-border bg-paper-elevated shadow-atlas">
+          {filtered.length === 0 ? (
+            <div className="px-2.5 py-2 text-[10.5px] text-ink-muted">{noMatch}</div>
+          ) : (
+            <ul
+              ref={listRef}
+              id={listId}
+              role="listbox"
+              aria-label={label}
+              className="atlas-scroll max-h-[188px] overflow-y-auto p-0.5"
+            >
+              {filtered.map((dialect, index) => {
+                const active = index === activeIndex;
+                const current = dialect.slug === value;
+                return (
+                  <li key={dialect.slug} role="presentation">
+                    <button
+                      type="button"
+                      role="option"
+                      id={`${listId}-${index}`}
+                      data-option-index={index}
+                      aria-selected={current}
+                      tabIndex={-1}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onMouseEnter={() => setActiveIndex(index)}
+                      onClick={() => choose(dialect)}
+                      className={[
+                        "flex w-full items-baseline justify-between gap-2 rounded-md px-2 py-1 text-left transition-colors",
+                        active ? "bg-seal-soft/70 text-ink" : "text-ink-secondary hover:bg-paper-warm/70",
+                        current ? "font-semibold" : "",
+                      ].join(" ")}
+                    >
+                      <span className="min-w-0 shrink-0 truncate font-serif text-[12px]">
+                        {dialect.name_trad}
+                      </span>
+                      <span className="min-w-0 truncate text-[9.5px] text-ink-muted">
+                        {ui.tiers[dialect.tier] ?? dialect.tier} · {dialect.location}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -457,22 +641,17 @@ export function SoundLookupSection({
         </div>
       ) : (
         <>
-          <label className="mt-2.5 block">
-            <span className="mb-0.5 block text-[9.5px] font-medium text-ink-muted">
-              {L.soundDialect}
-            </span>
-            <select
+          <div className="mt-2.5">
+            <DialectCombobox
+              lang={lang}
+              dialects={modernDialects}
               value={dialect?.slug ?? ""}
-              onChange={(event) => changeDialect(event.target.value)}
-              className="atlas-input h-8 w-full px-2 font-serif text-[12px]"
-            >
-              {modernDialects.map((d) => (
-                <option key={d.slug} value={d.slug}>
-                  {d.name_trad} · {ui.tiers[d.tier] ?? d.tier}
-                </option>
-              ))}
-            </select>
-          </label>
+              onChange={changeDialect}
+              label={L.soundDialect}
+              placeholder={L.soundDialectSearchPlaceholder}
+              noMatch={L.soundDialectNoMatch}
+            />
+          </div>
 
           <label className="mt-2 block">
             <span className="mb-0.5 block text-[9.5px] font-medium text-ink-muted">
