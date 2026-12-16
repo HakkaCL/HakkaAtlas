@@ -452,6 +452,8 @@ export interface AtlasMapProps {
   basemap: BasemapStyle;
   showPlaceLabels?: boolean;
   onShowPlaceLabelsChange?: (show: boolean) => void;
+  /** "reading": labels are character readings; "place": dialect place names. */
+  pointLabelKind?: "place" | "reading";
   lang: Lang;
   flyToTarget?: { lon: number; lat: number; zoom: number; seq: number } | null;
   onSelectDialect?: (slug: string) => void;

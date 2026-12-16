@@ -363,10 +363,14 @@ const POINT_LAYER: LayerSpecification = {
   },
 };
 
+const PLACE_LABEL_FONT = ["Noto Serif TC", "Songti TC", "sans-serif"];
+const READING_LABEL_FONT = ["HakkaAtlas IPA", ...PLACE_LABEL_FONT];
+
 /**
- * Place-name labels live in the WebGL symbol layer so MapLibre's own
- * collision detection declutters them as the camera moves, and so the same
- * labels are captured by getCanvas() when the atlas is exported as PNG.
+ * Point labels live in the WebGL symbol layer so MapLibre's own collision
+ * detection declutters them as the camera moves, and so the same labels are
+ * captured by getCanvas() when the atlas is exported as PNG. Character-mode
+ * labels are local readings (H++/IPA); other modes label place names.
  * Curated tiers arrive with a larger sortKey, so they win label placement
  * over co-located MCPDict corpus points.
  */
@@ -377,7 +381,7 @@ const PLACE_LABEL_LAYER: LayerSpecification = {
   filter: ["!=", ["get", "label"], ""],
   layout: {
     "text-field": ["get", "label"],
-    "text-font": ["Noto Serif TC", "Songti TC", "sans-serif"],
+    "text-font": PLACE_LABEL_FONT,
     "text-size": [
       "interpolate",
       ["linear"],
@@ -538,6 +542,7 @@ export function AtlasMap({
   basemap,
   showPlaceLabels = true,
   onShowPlaceLabelsChange,
+  pointLabelKind = "place",
   lang,
   flyToTarget,
   onSelectDialect,
@@ -574,6 +579,7 @@ export function AtlasMap({
   const onSelectRef = useRef(onSelectDialect);
   const onHoverRef = useRef(onHoverDialect);
   const showPlaceLabelsRef = useRef(showPlaceLabels);
+  const pointLabelKindRef = useRef(pointLabelKind);
   basemapRef.current = basemap;
   langRef.current = lang;
   compactRef.current = compact;
@@ -581,6 +587,7 @@ export function AtlasMap({
   onSelectRef.current = onSelectDialect;
   onHoverRef.current = onHoverDialect;
   showPlaceLabelsRef.current = showPlaceLabels;
+  pointLabelKindRef.current = pointLabelKind;
 
   const hoveredSlugRef = useRef<string | null>(hoveredSlug ?? null);
   const cursorSlugRef = useRef<string | null>(null);
@@ -711,6 +718,13 @@ export function AtlasMap({
       }
       map.setLayoutProperty(
         PLACE_LABEL_LAYER.id,
+        "text-font",
+        pointLabelKindRef.current === "reading"
+          ? READING_LABEL_FONT
+          : PLACE_LABEL_FONT,
+      );
+      map.setLayoutProperty(
+        PLACE_LABEL_LAYER.id,
         "visibility",
         showPlaceLabelsRef.current ? "visible" : "none",
       );
@@ -720,7 +734,7 @@ export function AtlasMap({
       map.on("mouseleave", "dialect-points", handlePointLeave);
       map.on("click", "dialect-points", handlePointClick);
       // The label is a larger click target than its tiny marker; use the same
-      // selection handler so clicking a place name opens that dialect too.
+      // selection handler so clicking a point label opens that dialect too.
       map.on("click", "dialect-place-labels", handlePointClick);
 
       setLoaded(true);
@@ -876,7 +890,7 @@ export function AtlasMap({
   }, [loaded, lang, compact]);
 
   /* ---------------------------------------------------------------- */
-  /*  Toggle the canvas-rendered place-name symbol layer              */
+  /*  Toggle the canvas-rendered point-label symbol layer             */
   /* ---------------------------------------------------------------- */
 
   useEffect(() => {
@@ -884,10 +898,15 @@ export function AtlasMap({
     if (!map || !loaded) return;
     map.setLayoutProperty(
       PLACE_LABEL_LAYER.id,
+      "text-font",
+      pointLabelKind === "reading" ? READING_LABEL_FONT : PLACE_LABEL_FONT,
+    );
+    map.setLayoutProperty(
+      PLACE_LABEL_LAYER.id,
       "visibility",
       showPlaceLabels ? "visible" : "none",
     );
-  }, [loaded, showPlaceLabels]);
+  }, [loaded, pointLabelKind, showPlaceLabels]);
 
   /* ---------------------------------------------------------------- */
   /*  Tooltip positioning (cursor-tracking or projected external)     */
@@ -900,6 +919,13 @@ export function AtlasMap({
   }, [points]);
 
   const pinnedSet = useMemo(() => new Set(pinned), [pinned]);
+  const pointLabelsAreReadings = pointLabelKind === "reading";
+  const hidePointLabelsLabel = pointLabelsAreReadings
+    ? pickLang(lang, "隱藏字音", "Hide readings")
+    : pickLang(lang, "隱藏地名", "Hide place names");
+  const showPointLabelsLabel = pointLabelsAreReadings
+    ? pickLang(lang, "顯示字音", "Show readings")
+    : pickLang(lang, "顯示地名", "Show place names");
 
   const activeSlug = cursorHover?.slug ?? hoveredSlug ?? null;
   const activePoint = activeSlug ? pointMap.get(activeSlug) : undefined;
@@ -1287,16 +1313,8 @@ export function AtlasMap({
           <button
             type="button"
             onClick={() => onShowPlaceLabelsChange(!showPlaceLabels)}
-            title={
-              showPlaceLabels
-                ? pickLang(lang, "隱藏地名", "Hide place names")
-                : pickLang(lang, "顯示地名", "Show place names")
-            }
-            aria-label={
-              showPlaceLabels
-                ? pickLang(lang, "隱藏地名", "Hide place names")
-                : pickLang(lang, "顯示地名", "Show place names")
-            }
+            title={showPlaceLabels ? hidePointLabelsLabel : showPointLabelsLabel}
+            aria-label={showPlaceLabels ? hidePointLabelsLabel : showPointLabelsLabel}
             aria-pressed={showPlaceLabels}
             className={[
               "grid place-items-center transition-colors",

@@ -23,6 +23,10 @@ import {
 import type { CategoryLegendItem } from "../../utils/colors";
 import { lookupCharData } from "../../data/loader";
 import type { CharLookupMode, SoundLookupSeed } from "../../utils/charLookup";
+import {
+  DEFAULT_DISPLAY_SCHEME,
+  DISPLAY_SCHEME_OPTIONS,
+} from "../../utils/scheme";
 import { MCLookupSection, SoundLookupSection } from "./CharLookupSections";
 
 export interface CharMapPanelProps {
@@ -59,7 +63,6 @@ export interface CharMapPanelProps {
 }
 
 const SLOT_OPTIONS: CharSlot[] = ["onset", "rhyme", "coda", "tone", "full"];
-const SCHEME_OPTIONS: DisplayScheme[] = ["ipa", "hpp", "ipa_value"];
 const SCOPE_OPTIONS: CharScope[] = ["all", "core_taiwan", "islands", "she"];
 const MAX_BUCKETS = 9;
 
@@ -217,7 +220,9 @@ export function CharMapPanel({
 
   /* Controlled-with-fallback state so the panel also works standalone. */
   const [localSlot, setLocalSlot] = useState<CharSlot>("onset");
-  const [localScheme, setLocalScheme] = useState<DisplayScheme>("ipa");
+  const [localScheme, setLocalScheme] = useState<DisplayScheme>(
+    DEFAULT_DISPLAY_SCHEME,
+  );
   const [localScope, setLocalScope] = useState<CharScope>("all");
   const [localHistorical, setLocalHistorical] = useState<boolean>(false);
   const [localPlaceLabels, setLocalPlaceLabels] = useState<boolean>(true);
@@ -671,7 +676,7 @@ export function CharMapPanel({
             aria-label={ui.charMap.schemeTitle}
             className="grid grid-cols-3 gap-0.5 rounded-xl border border-paper-border bg-paper-warm/55 p-0.5"
           >
-            {SCHEME_OPTIONS.map((sc) => {
+            {DISPLAY_SCHEME_OPTIONS.map((sc) => {
               const active = scheme === sc;
               return (
                 <button

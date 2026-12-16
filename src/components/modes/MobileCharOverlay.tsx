@@ -21,6 +21,7 @@ import type {
 } from "../../types/atlas";
 import { fmt, pickLang, t } from "../../i18n/strings";
 import { OTHER_BUCKET_KEY } from "../../utils/colors";
+import { nextDisplayScheme } from "../../utils/scheme";
 import type { CharLegendModel } from "./CharMapPanel";
 
 export interface MobileCharOverlayProps {
@@ -44,12 +45,6 @@ export interface MobileCharOverlayProps {
 }
 
 const SLOT_OPTIONS: CharSlot[] = ["onset", "rhyme", "coda", "tone", "full"];
-
-function nextSchemeFor(scheme: DisplayScheme): DisplayScheme {
-  if (scheme === "ipa") return "hpp";
-  if (scheme === "hpp") return "ipa_value";
-  return "ipa";
-}
 
 function schemeShortLabel(scheme: DisplayScheme, lang: Lang): string {
   if (scheme === "ipa") return "IPA";
@@ -193,7 +188,7 @@ export function MobileCharOverlay({
   };
 
   const hasActiveFilter = scope !== "all" || includeHistorical;
-  const nextScheme = nextSchemeFor(scheme);
+  const nextScheme = nextDisplayScheme(scheme);
   const schemeLabel = schemeShortLabel(scheme, lang);
   const mcBadgeShort = charIndex.chars[selectedChar]?.[2]?.trim() ?? "";
   const { legend, total: legendTotal } = legendModel;

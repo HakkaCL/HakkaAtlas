@@ -348,6 +348,22 @@ export function formatReadingByScheme(
   return `${stem}${toSuperscript(value)}`;
 }
 
+/**
+ * Format a reading for a map-point label. The active scheme wins; if that
+ * transcription is unavailable for a rare reading, fall back to the other
+ * one (H++ preferred) instead of dropping the label entirely.
+ */
+export function formatReadingLabel(
+  reading: CompactReading,
+  scheme: DisplayScheme,
+  tones: Record<string, ToneSpec>,
+): string {
+  const shown = formatReadingByScheme(reading, scheme, tones).trim();
+  if (shown) return shown;
+  const fallback = scheme === "hpp" ? reading[1] : reading[0];
+  return (fallback || reading[1] || reading[0] || "").trim();
+}
+
 /* ------------------------------------------------------------------ */
 /*  H++ syllable slot splitter (mirrors PyHakka canonical H++ grammar) */
 /* ------------------------------------------------------------------ */

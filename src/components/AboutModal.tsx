@@ -486,8 +486,8 @@ export function AboutModal({
                   <span>{a.notationTitle}</span>
                 </div>
                 <ul className="mt-2.5 space-y-2 text-[12px] leading-relaxed text-ink-secondary">
-                  <li className="font-ipa">{a.notationIpa}</li>
                   <li>{a.notationHpp}</li>
+                  <li className="font-ipa">{a.notationIpa}</li>
                   <li className="font-ipa">{a.notationChao}</li>
                 </ul>
               </div>

@@ -19,7 +19,8 @@ export function dialectPointPriority(tier: DialectTier): number {
 
 /**
  * Attach map-only metadata to dialect points without changing the original
- * point data: a dialect-tier tie-breaker and the default place-name label.
+ * point data: a dialect-tier tie-breaker and, when no label was supplied, a
+ * default place-name label (character mode supplies its reading label first).
  * Slugs that are not dialects (e.g. homeland centroids) are left untouched.
  */
 export function applyDialectPointPriority(

@@ -24,6 +24,7 @@ import {
   SUBGROUP_COLORS,
   assignCategoryColors,
   formatChaoValue,
+  formatReadingLabel,
   formatReadingByScheme,
   formatToneClass,
   interpolateDistanceColor,
@@ -38,6 +39,12 @@ import {
   applyDialectPointPriority,
   dialectPointPriority,
 } from "../utils/dialects";
+import {
+  DEFAULT_DISPLAY_SCHEME,
+  DISPLAY_SCHEME_OPTIONS,
+  PREFERRED_MAP_LABEL_SCHEME,
+  nextDisplayScheme,
+} from "../utils/scheme";
 import {
   REGION_PRESETS,
   REGION_PRESET_BY_KEY,
@@ -807,26 +814,6 @@ describe("MobileCharOverlay — direct search, slots & live legend dock", () => 
       await act(async () => {
         schemeButton!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
       });
-      expect(onSchemeChange).toHaveBeenLastCalledWith("hpp");
-
-      await act(async () => {
-        root.render(
-          createElement(MobileCharOverlay, {
-            ...props,
-            scheme: "hpp",
-            onActiveReflexChange,
-            onSchemeChange,
-            onSlotChange,
-          })
-        );
-      });
-      const hppButton = Array.from(host.querySelectorAll("button")).find(
-        (b) => b.textContent?.trim() === "H++"
-      );
-      expect(hppButton).toBeDefined();
-      await act(async () => {
-        hppButton!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-      });
       expect(onSchemeChange).toHaveBeenLastCalledWith("ipa_value");
 
       await act(async () => {
@@ -846,6 +833,26 @@ describe("MobileCharOverlay — direct search, slots & live legend dock", () => 
       expect(chaoButton).toBeDefined();
       await act(async () => {
         chaoButton!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      });
+      expect(onSchemeChange).toHaveBeenLastCalledWith("hpp");
+
+      await act(async () => {
+        root.render(
+          createElement(MobileCharOverlay, {
+            ...props,
+            scheme: "hpp",
+            onActiveReflexChange,
+            onSchemeChange,
+            onSlotChange,
+          })
+        );
+      });
+      const hppButton = Array.from(host.querySelectorAll("button")).find(
+        (b) => b.textContent?.trim() === "H++"
+      );
+      expect(hppButton).toBeDefined();
+      await act(async () => {
+        hppButton!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
       });
       expect(onSchemeChange).toHaveBeenLastCalledWith("ipa");
 
@@ -1369,6 +1376,43 @@ describe("Curated-over-MCPDict map point priority", () => {
       (a, b) => Number(b.properties!.sortKey) - Number(a.properties!.sortKey),
     );
     expect(ranked[0].properties!.slug).toBe("mcp:大埔百候");
+  });
+
+  it("preserves a character-reading label (and an empty label) instead of the place name", () => {
+    const [withReading, withoutReading] = applyDialectPointPriority(
+      [
+        { ...pointFor(dabu.slug), label: "ng2" },
+        { ...pointFor(mcpDabu.slug), label: "" },
+      ],
+      dialects,
+    );
+    expect(withReading.label).toBe("ng2");
+    expect(withoutReading.label).toBe("");
+  });
+});
+
+describe("Display scheme order & character-reading map labels", () => {
+  const tones: Record<string, ToneSpec> = {
+    "2": { name: "陽平", value: "11" },
+  };
+  const reading: CompactReading = ["ng2", "ŋ̍2", "∅", "ŋ̍", "∅", "2", ""];
+
+  it("puts H++ first, IPA second and uses H++ as the default scheme", () => {
+    expect(DISPLAY_SCHEME_OPTIONS).toEqual(["hpp", "ipa", "ipa_value"]);
+    expect(DEFAULT_DISPLAY_SCHEME).toBe("hpp");
+    expect(PREFERRED_MAP_LABEL_SCHEME).toBe("hpp");
+    expect(nextDisplayScheme("hpp")).toBe("ipa");
+    expect(nextDisplayScheme("ipa")).toBe("ipa_value");
+    expect(nextDisplayScheme("ipa_value")).toBe("hpp");
+  });
+
+  it("formats point labels by active scheme and falls back from missing H++ to IPA", () => {
+    expect(formatReadingLabel(reading, "hpp", tones)).toBe("ng2");
+    expect(formatReadingLabel(reading, "ipa", tones)).toBe("ŋ̍2");
+    expect(formatReadingLabel(reading, "ipa_value", tones)).toBe("ŋ̍¹¹");
+
+    const noHpp: CompactReading = ["", "ŋ̍2", "∅", "ŋ̍", "∅", "2", ""];
+    expect(formatReadingLabel(noHpp, "hpp", tones)).toBe("ŋ̍2");
   });
 });
 

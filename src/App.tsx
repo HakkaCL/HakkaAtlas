@@ -49,6 +49,7 @@ import {
   Q2_STRATUM_COLORS,
   QUADRANT_COLORS,
   assignCategoryColors,
+  formatReadingLabel,
   formatReadingByScheme,
   interpolateDistanceColor,
   splitHppSlots,
@@ -56,6 +57,10 @@ import {
 } from "./utils/colors";
 import { REGION_PRESET_BY_KEY, computeConvexHull } from "./utils/geo";
 import { applyDialectPointPriority } from "./utils/dialects";
+import {
+  DEFAULT_DISPLAY_SCHEME,
+  PREFERRED_MAP_LABEL_SCHEME,
+} from "./utils/scheme";
 import type { SoundLookupSeed } from "./utils/charLookup";
 import {
   getPairwiseDistance,
@@ -379,7 +384,7 @@ export function App(): JSX.Element {
     return raw && raw.trim() ? Array.from(raw.trim())[0] : "魚";
   });
   const [charSlot, setCharSlot] = useState<CharSlot>("onset");
-  const [charScheme, setCharScheme] = useState<DisplayScheme>("ipa");
+  const [charScheme, setCharScheme] = useState<DisplayScheme>(DEFAULT_DISPLAY_SCHEME);
   const [charScope, setCharScope] = useState<CharScope>("all");
   const [charIncludeHistorical, setCharIncludeHistorical] = useState(false);
   const [showPlaceLabels, setShowPlaceLabels] = useState(true);
@@ -590,6 +595,13 @@ export function App(): JSX.Element {
         slug: d.slug,
         lat: d.lat,
         lon: d.lon,
+        // Character mode labels the point with its local reading rather than
+        // the place name, preferring H++ (falling back to IPA when H++ is
+        // missing). Empty labels are filtered out of the symbol layer, so
+        // points without a reading stay unlabeled.
+        label: reading
+          ? formatReadingLabel(reading, PREFERRED_MAP_LABEL_SCHEME, d.tones)
+          : "",
         tooltipTitle: d.name_trad,
         tooltipSubtitle: `${subgroupText(lang, d)} · ${d.location}`,
       };
@@ -1633,6 +1645,7 @@ export function App(): JSX.Element {
               basemap={basemap}
               showPlaceLabels={showPlaceLabels}
               onShowPlaceLabelsChange={setShowPlaceLabels}
+              pointLabelKind={mode === "char" ? "reading" : "place"}
               lang={lang}
               flyToTarget={flyToTarget}
               onSelectDialect={handleSelectDialect}
