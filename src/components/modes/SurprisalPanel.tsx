@@ -3,7 +3,8 @@
  *
  * Three synchronized tabs:
  *   1. Q2 泛客異讀 (150): Pan-Hakka irregulars stratified into native /
- *      modern Putonghua / historical Guanhua-Mandarin layers.
+ *      modern Putonghua / historical Guanhua-Mandarin layers, plus a
+ *      quarantined historically unattested Mandarin-aligned bucket.
  *   2. Q1 上游勘誤 (189): upstream transcription anomaly candidates with raw→fix diff.
  *   3. 四象限散點 (500): SurprisalScatter with quadrant filter pills.
  */
@@ -59,10 +60,10 @@ export const Q2_STRATUM_META: Record<Q2Stratum, Q2StratumMeta> = {
     color: Q2_STRATUM_COLORS.native,
     zhShort: "固有底層",
     enShort: "Native",
-    zhLong: "泛客固有異讀／古層底層",
-    enLong: "Pan-Hakka native / archaic stratum",
-    zhVerdict: "偏離中古且不合現代普通話，屬泛客固有異讀／古層底層",
-    enVerdict: "Departs from both MC and Putonghua — pan-Hakka native / archaic stratum",
+    zhLong: "泛客固有異讀／古層底層（自動來源假設）",
+    enLong: "Pan-Hakka native / archaic stratum (automated source hypothesis)",
+    zhVerdict: "偏離中古且異於現代普通話，自動來源假設歸為泛客固有異讀／古層底層",
+    enVerdict: "Departs from both MC and Putonghua — automated source hypothesis: pan-Hakka native / archaic stratum",
     pigmentZh: "孔雀石綠",
     pigmentEn: "malachite",
   },
@@ -70,10 +71,10 @@ export const Q2_STRATUM_META: Record<Q2Stratum, Q2StratumMeta> = {
     color: Q2_STRATUM_COLORS.mandarin_modern,
     zhShort: "現代推普",
     enShort: "Putonghua",
-    zhLong: "現代推普滲透",
-    enLong: "Modern Putonghua infiltration",
-    zhVerdict: "1860–1926 歷史文獻未見此異讀且與普通話同向，高度疑似現代推普滲透",
-    enVerdict: "Absent from 1860–1926 texts and aligned with Putonghua — likely modern Putonghua infiltration",
+    zhLong: "現代推普滲透候選",
+    enLong: "Modern Putonghua source hypothesis",
+    zhVerdict: "該字見於 1860–1926 文獻，但文獻僅錄非普通話／規律對應讀音；此異讀僅與現代普通話同向，屬自動來源假設之現代推普滲透候選",
+    enVerdict: "Character is attested in 1860–1926 texts but only with non-Mandarin/regular reflexes; this Mandarin-aligned irregular is an automated modern-Putonghua source hypothesis",
     pigmentZh: "赭黃",
     pigmentEn: "ochre",
   },
@@ -81,12 +82,23 @@ export const Q2_STRATUM_META: Record<Q2Stratum, Q2StratumMeta> = {
     color: Q2_STRATUM_COLORS.mandarin_historical,
     zhShort: "官話／普推",
     enShort: "Guanhua / Mand.",
-    zhLong: "官話／普通話共向俗讀",
-    enLong: "Guanhua / Mandarin-aligned reading",
-    zhVerdict: "1860–1926 已見同向俗讀且與普通話一致，屬官話共向俗讀（含現代推普強化）",
-    enVerdict: "Attested in 1860–1926 texts and aligned with Mandarin — Guanhua / Mandarin-aligned (reinforced by Putonghua)",
+    zhLong: "官話／普通話共向俗讀（自動來源假設）",
+    enLong: "Guanhua / Mandarin-aligned reading (automated source hypothesis)",
+    zhVerdict: "1860–1926 已見同向俗讀且與普通話一致，自動來源假設歸為官話共向俗讀（含現代推普強化）",
+    enVerdict: "Attested with a Mandarin-aligned irregular reading in 1860–1926 texts and aligned with Mandarin — automated source hypothesis: Guanhua / Mandarin-aligned (reinforced by Putonghua)",
     pigmentZh: "靛藍",
     pigmentEn: "indigo",
+  },
+  mandarin_unattested_hist: {
+    color: Q2_STRATUM_COLORS.mandarin_unattested_hist,
+    zhShort: "歷史未見",
+    enShort: "Unattested",
+    zhLong: "普通話同向但字未見於 1860–1926 文獻（隔離待考）",
+    enLong: "Mandarin-aligned but character absent from 1860–1926 texts (quarantined)",
+    zhVerdict: "與普通話同向，但該字未見於 1860–1926 四種歷史文獻，暫列隔離待考，不歸入現代推普或官話層",
+    enVerdict: "Aligned with Mandarin, but the character is absent from all four 1860–1926 texts; quarantined rather than assigned to the Putonghua or Guanhua strata",
+    pigmentZh: "石板灰",
+    pigmentEn: "slate",
   },
 };
 
@@ -94,48 +106,56 @@ const Q2_STRATUM_ORDER: Q2Stratum[] = [
   "native",
   "mandarin_modern",
   "mandarin_historical",
+  "mandarin_unattested_hist",
 ];
 
 const Q2_STRATUM_CARD_CLASS: Record<Q2Stratum, string> = {
   native: "border-malachite/35 bg-malachite-soft/30",
   mandarin_modern: "border-ochre/40 bg-ochre-soft/45",
   mandarin_historical: "border-indigoAtlas/35 bg-indigoAtlas-soft/40",
+  mandarin_unattested_hist: "border-ink-muted/35 bg-paper-warm/60",
 };
 
 const Q2_STRATUM_TEXT_CLASS: Record<Q2Stratum, string> = {
   native: "text-malachite",
   mandarin_modern: "text-ochre",
   mandarin_historical: "text-indigoAtlas",
+  mandarin_unattested_hist: "text-ink-muted",
 };
 
 const Q2_STRATUM_TAG_CLASS: Record<Q2Stratum, string> = {
   native: "bg-malachite-soft text-malachite",
   mandarin_modern: "bg-ochre-soft text-ochre",
   mandarin_historical: "bg-indigoAtlas-soft text-indigoAtlas",
+  mandarin_unattested_hist: "bg-paper-warm text-ink-muted",
 };
 
 const Q2_STRATUM_ROW_ACTIVE_CLASS: Record<Q2Stratum, string> = {
   native: "border-malachite/50 bg-malachite-soft/45 shadow-atlasSm",
   mandarin_modern: "border-ochre/50 bg-ochre-soft/50 shadow-atlasSm",
   mandarin_historical: "border-indigoAtlas/50 bg-indigoAtlas-soft/50 shadow-atlasSm",
+  mandarin_unattested_hist: "border-ink-muted/50 bg-paper-warm/70 shadow-atlasSm",
 };
 
 const Q2_STRATUM_ROW_RELATED_CLASS: Record<Q2Stratum, string> = {
   native: "border-malachite/30 bg-paper-elevated/90 hover:border-malachite/45",
   mandarin_modern: "border-ochre/30 bg-paper-elevated/90 hover:border-ochre/45",
   mandarin_historical: "border-indigoAtlas/30 bg-paper-elevated/90 hover:border-indigoAtlas/45",
+  mandarin_unattested_hist: "border-ink-muted/30 bg-paper-elevated/90 hover:border-ink-muted/45",
 };
 
 const Q2_STRATUM_BORDER_CLASS: Record<Q2Stratum, string> = {
   native: "border-malachite/30",
   mandarin_modern: "border-ochre/30",
   mandarin_historical: "border-indigoAtlas/30",
+  mandarin_unattested_hist: "border-ink-muted/30",
 };
 
 const Q2_STRATUM_BUTTON_CLASS: Record<Q2Stratum, string> = {
   native: "border-malachite/35 text-malachite",
   mandarin_modern: "border-ochre/35 text-ochre",
   mandarin_historical: "border-indigoAtlas/35 text-indigoAtlas",
+  mandarin_unattested_hist: "border-ink-muted/35 text-ink-muted",
 };
 
 export interface SurprisalPanelProps {
@@ -329,20 +349,30 @@ export function SurprisalPanel({
       native: 0,
       mandarin_modern: 0,
       mandarin_historical: 0,
+      mandarin_unattested_hist: 0,
     };
     for (const row of substratumRows) {
       if (row.stratum === "native") counts.native += 1;
       else if (row.stratum === "mandarin_modern") counts.mandarin_modern += 1;
       else if (row.stratum === "mandarin_historical") counts.mandarin_historical += 1;
+      else if (row.stratum === "mandarin_unattested_hist") counts.mandarin_unattested_hist += 1;
     }
     return counts;
   }, [substratumRows]);
 
   const mandarinPct = (
-    ((stratumCounts.mandarin_modern + stratumCounts.mandarin_historical) /
+    ((stratumCounts.mandarin_modern +
+      stratumCounts.mandarin_historical +
+      stratumCounts.mandarin_unattested_hist) /
       Math.max(1, stratumCounts.all)) *
     100
   ).toFixed(1);
+
+  const visiblePillStrata = Q2_STRATUM_ORDER.filter(
+    (key) =>
+      key !== "mandarin_unattested_hist" ||
+      stratumCounts.mandarin_unattested_hist > 0
+  );
 
   const activeStratumMeta = activeSubstratum
     ? Q2_STRATUM_META[activeSubstratum.stratum]
@@ -618,15 +648,15 @@ export function SurprisalPanel({
               )}
             </div>
 
-            {/* Compact 3-stratum methodological strip */}
+            {/* Compact 4-stratum methodological strip */}
             <div className="rounded-xl border border-paper-border bg-paper-warm/50 px-2.5 py-2">
               <div
                 className="flex h-1.5 w-full overflow-hidden rounded-full bg-paper-border/50"
                 role="img"
                 aria-label={pickLang(
                   lang,
-                  "泛客異讀三層比例",
-                  "Pan-Hakka irregular stratum proportions"
+                  "泛客異讀來源分層比例",
+                  "Pan-Hakka irregular source-stratum proportions"
                 )}
               >
                 {Q2_STRATUM_ORDER.map((key) => (
@@ -647,13 +677,17 @@ export function SurprisalPanel({
               <p className="mt-1.5 text-[9px] leading-relaxed text-ink-secondary">
                 {pickLang(
                   lang,
-                  `泛客偏離中古之 ${stratumCounts.all} 條讀音中，${mandarinPct}% 與普通話／官話同向（${stratumCounts.mandarin_modern} 現代推普 · ${stratumCounts.mandarin_historical} 官話共向），${stratumCounts.native} 條為固有底層。`,
-                  `${mandarinPct}% of the ${stratumCounts.all} pan-Hakka MC departures align with Mandarin (${stratumCounts.mandarin_modern} modern Putonghua · ${stratumCounts.mandarin_historical} Guanhua/Mandarin); ${stratumCounts.native} are non-Mandarin native/archaic.`
+                  stratumCounts.mandarin_unattested_hist > 0
+                    ? `泛客偏離中古之 ${stratumCounts.all} 條讀音中，${mandarinPct}% 與普通話／官話同向（${stratumCounts.mandarin_modern} 現代推普 · ${stratumCounts.mandarin_historical} 官話共向 · ${stratumCounts.mandarin_unattested_hist} 歷史未見），${stratumCounts.native} 條為固有底層；分層屬自動來源假設。`
+                    : `泛客偏離中古之 ${stratumCounts.all} 條讀音中，${mandarinPct}% 與普通話／官話同向（${stratumCounts.mandarin_modern} 現代推普 · ${stratumCounts.mandarin_historical} 官話共向），${stratumCounts.native} 條為固有底層；分層屬自動來源假設。`,
+                  stratumCounts.mandarin_unattested_hist > 0
+                    ? `${mandarinPct}% of the ${stratumCounts.all} pan-Hakka MC departures align with Mandarin (${stratumCounts.mandarin_modern} modern Putonghua · ${stratumCounts.mandarin_historical} Guanhua/Mandarin · ${stratumCounts.mandarin_unattested_hist} historically unattested); ${stratumCounts.native} are non-Mandarin native/archaic. Strata are automated source hypotheses.`
+                    : `${mandarinPct}% of the ${stratumCounts.all} pan-Hakka MC departures align with Mandarin (${stratumCounts.mandarin_modern} modern Putonghua · ${stratumCounts.mandarin_historical} Guanhua/Mandarin); ${stratumCounts.native} are non-Mandarin native/archaic. Strata are automated source hypotheses.`
                 )}
               </p>
             </div>
 
-            {/* 4 stratum filter pills */}
+            {/* Stratum filter pills; the quarantine bucket appears only when populated */}
             <div
               className="flex flex-wrap items-center gap-1"
               role="group"
@@ -675,7 +709,7 @@ export function SurprisalPanel({
                   ({stratumCounts.all})
                 </span>
               </button>
-              {Q2_STRATUM_ORDER.map((key) => {
+              {visiblePillStrata.map((key) => {
                 const meta = Q2_STRATUM_META[key];
                 const active = q2Stratum === key;
                 const label =
@@ -683,7 +717,9 @@ export function SurprisalPanel({
                     ? ui.surprisal.stratumNative
                     : key === "mandarin_modern"
                       ? ui.surprisal.stratumMandarinModern
-                      : ui.surprisal.stratumMandarinHistorical;
+                      : key === "mandarin_historical"
+                        ? ui.surprisal.stratumMandarinHistorical
+                        : ui.surprisal.stratumMandarinUnattested;
                 return (
                   <button
                     key={key}
@@ -1323,8 +1359,8 @@ export function SurprisalPanel({
                 className="inline-flex items-center gap-1 rounded-full border border-malachite/35 bg-malachite-soft/65 px-2 py-0.5 text-[10px] font-medium leading-tight text-malachite transition hover:bg-malachite-soft"
                 title={pickLang(
                   lang,
-                  "低同儕驚奇度（0.6–1.6 bits）之 150 條泛客異讀（含普通話分層）見 Q2 分頁",
-                  "View all 150 pan-Hakka irregulars (Mandarin-stratified, 0.6–1.6 bits) in the Q2 tab"
+                  `低同儕驚奇度（0.6–1.6 bits）之 ${substratumRows.length} 條泛客異讀（含普通話分層）見 Q2 分頁`,
+                  `View all ${substratumRows.length} pan-Hakka irregulars (Mandarin-stratified, 0.6–1.6 bits) in the Q2 tab`
                 )}
               >
                 <span className="inline-block h-1.5 w-1.5 rounded-full bg-malachite" />

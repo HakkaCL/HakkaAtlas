@@ -160,18 +160,23 @@ function MetricMeter({
   label,
   value,
   color,
+  max = 1,
+  decimals = 3,
 }: {
   label: string;
   value: number | null;
   color: string;
+  max?: number;
+  decimals?: number;
 }): JSX.Element {
   const has = value !== null && Number.isFinite(value);
-  const ratio = has ? Math.max(0, Math.min(1, value)) : 0;
+  const cap = Number.isFinite(max) && max > 0 ? max : 1;
+  const ratio = has ? Math.max(0, Math.min(1, value / cap)) : 0;
   return (
     <div className="rounded-lg border border-paper-border/80 bg-paper/65 px-2.5 py-2">
       <div className="text-[10px] font-medium tracking-wide text-ink-muted">{label}</div>
       <div className="mt-0.5 font-ipa text-[15px] font-semibold leading-none text-ink tabular-nums">
-        {has ? value.toFixed(3) : "—"}
+        {has ? value.toFixed(decimals) : "—"}
       </div>
       <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-paper-warm">
         <div
@@ -955,11 +960,15 @@ export function DialectInspector({
                   label={ui.inspector.qClad}
                   value={dialect.q_clad}
                   color="#C48324"
+                  max={0.05}
+                  decimals={4}
                 />
                 <MetricMeter
                   label={ui.inspector.qPhon}
                   value={dialect.q_phon}
                   color="#2A7B68"
+                  max={0.05}
+                  decimals={4}
                 />
               </div>
             </section>

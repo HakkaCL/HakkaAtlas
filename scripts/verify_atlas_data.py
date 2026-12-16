@@ -103,7 +103,8 @@ SUBSTRATUM_KEYS = {
     "rank", "char", "mc_pos", "n_dialects", "shared_reflex", "mc_expected",
     "mean_mc_surp", "mean_peer_surp", "global_share", "dialect_slugs",
     "example_ipa", "stratum", "mandarin_pinyin", "diff_dims",
-    "mandarin_match_dims", "hist_1860_1926_ipa", "hist_attested_irregular",
+    "mandarin_match_dims", "hist_1860_1926_ipa", "hist_char_attested",
+    "hist_attested_irregular",
 }
 TOP500_KEYS = {
     "rank", "dialect_slug", "dialect_name", "tier_label", "char", "raw_ipa",
@@ -281,7 +282,10 @@ def main(argv: list[str] | None = None) -> int:
         hist = d.get("is_historical")
         if hist is False:
             for key in ("delta_clad", "delta_phon"):
-                c.check(is_num(d.get(key)), f"missing/invalid {key} for modern {slug}")
+                c.check(
+                    is_num(d.get(key)) and 0 <= float(d[key]) <= 1,
+                    f"invalid {key} for {slug}: {d.get(key)!r}",
+                )
             for key in ("q_clad", "q_phon"):
                 c.check(is_num(d.get(key)) and 0 <= float(d[key]) <= 1, f"invalid {key} for {slug}")
             for key in ("mds_clad", "mds_phon"):
@@ -908,6 +912,7 @@ def main(argv: list[str] | None = None) -> int:
     qa_rows = surprisal.get("qa_rows", [])
     c.check(isinstance(qa_rows, list) and len(qa_rows) == 189, f"qa_rows length = {len(qa_rows)}")
     qa_counts: dict[str, int] = {}
+    qa_files: set[str] = set()
     for row in qa_rows:
         ok = isinstance(row, dict) and set(row.keys()) == QA_KEYS
         c.check(ok, f"qa row keys differ: {row!r}")
@@ -920,10 +925,19 @@ def main(argv: list[str] | None = None) -> int:
         c.check(is_int(row["line_no"]) and row["line_no"] > 0, f"bad qa line_no in {row.get('candidate_id')}")
         c.check(row["dialect_slug"] in all_slugs, f"qa row slug not in dialects: {row['dialect_slug']}")
         qa_counts[row["dialect_slug"]] = qa_counts.get(row["dialect_slug"], 0) + 1
+        qa_files.add(row["tsv_file"])
+    c.check(len(qa_files) == 66, f"qa rows span {len(qa_files)} upstream TSV files, expected 66")
 
     substratum = surprisal.get("substratum", [])
     c.check(isinstance(substratum, list) and len(substratum) == 150, f"substratum length = {len(substratum)}")
     sub_counts: dict[str, int] = {}
+    sub_chars: set[str] = set()
+    stratum_counts = {
+        "native": 0,
+        "mandarin_modern": 0,
+        "mandarin_historical": 0,
+        "mandarin_unattested_hist": 0,
+    }
     sub_membership_total = 0
     for i, row in enumerate(substratum):
         ok = isinstance(row, dict) and set(row.keys()) == SUBSTRATUM_KEYS
@@ -933,6 +947,7 @@ def main(argv: list[str] | None = None) -> int:
         c.check(row["rank"] == i + 1, f"substratum rank {row.get('rank')} != {i + 1}")
         for key in ("char", "mc_pos", "shared_reflex", "mc_expected", "example_ipa"):
             c.check(isinstance(row[key], str) and bool(row[key]), f"bad substratum {key} at rank {row['rank']}")
+        sub_chars.add(row["char"])
         c.check(is_int(row["n_dialects"]) and row["n_dialects"] > 0, f"bad n_dialects at rank {row['rank']}")
         c.check(isinstance(row["dialect_slugs"], list) and len(row["dialect_slugs"]) == row["n_dialects"],
                 f"substratum dialect_slugs length mismatch at rank {row['rank']}")
@@ -948,23 +963,60 @@ def main(argv: list[str] | None = None) -> int:
             c.check(is_num(row[key]) and float(row[key]) >= 0, f"bad {key} at rank {row['rank']}")
         c.check(is_num(row["global_share"]) and 0 <= float(row["global_share"]) <= 1,
                 f"bad global_share at rank {row['rank']}")
-        c.check(row["stratum"] in {"native", "mandarin_modern", "mandarin_historical"},
+        c.check(row["stratum"] in {
+            "native", "mandarin_modern", "mandarin_historical", "mandarin_unattested_hist",
+        },
                 f"bad stratum {row.get('stratum')!r} at rank {row['rank']}")
+        if row["stratum"] in stratum_counts:
+            stratum_counts[row["stratum"]] += 1
         c.check(isinstance(row["mandarin_pinyin"], str) and bool(row["mandarin_pinyin"]),
                 f"bad mandarin_pinyin at rank {row['rank']}")
+        c.check(isinstance(row["hist_char_attested"], bool),
+                f"bad hist_char_attested at rank {row['rank']}")
         c.check(isinstance(row["hist_attested_irregular"], bool),
                 f"bad hist_attested_irregular at rank {row['rank']}")
+        if row["stratum"] == "mandarin_modern":
+            c.check(row["hist_char_attested"] is True,
+                    f"mandarin_modern character not historically attested at rank {row['rank']}")
+            c.check(row["hist_attested_irregular"] is False,
+                    f"mandarin_modern irregular historically attested at rank {row['rank']}")
+        elif row["stratum"] == "mandarin_historical":
+            c.check(row["hist_char_attested"] is True and row["hist_attested_irregular"] is True,
+                    f"mandarin_historical attestation flags wrong at rank {row['rank']}")
+        elif row["stratum"] == "mandarin_unattested_hist":
+            c.check(row["hist_char_attested"] is False,
+                    f"mandarin_unattested_hist character marked attested at rank {row['rank']}")
+    c.check(
+        stratum_counts == {
+            "native": 43,
+            "mandarin_modern": 16,
+            "mandarin_historical": 91,
+            "mandarin_unattested_hist": 0,
+        },
+        f"substratum stratum counts wrong: {stratum_counts}",
+    )
+    for collision_char in ("台", "卤", "发", "几"):
+        c.check(
+            collision_char not in sub_chars,
+            f"ambiguous Simplified-to-Traditional collision glyph {collision_char} in substratum",
+        )
     if substratum:
         first = substratum[0]
+        c.check(first.get("rank") == 1, f"substratum[0].rank = {first.get('rank')!r}, expected 1")
         c.check(first.get("char") == "拖", f"substratum[0].char = {first.get('char')!r}, expected 拖")
+        c.check(first.get("stratum") == "mandarin_historical",
+                f"substratum[0].stratum = {first.get('stratum')!r}, expected mandarin_historical")
+        c.check(first.get("n_dialects") == 142,
+                f"substratum[0].n_dialects = {first.get('n_dialects')!r}, expected 142")
         c.check(
-            isinstance(first.get("dialect_slugs"), list) and len(first["dialect_slugs"]) >= 80
+            isinstance(first.get("dialect_slugs"), list) and len(first["dialect_slugs"]) == 142
             and all(s in all_slugs for s in first["dialect_slugs"]),
             f"substratum[0] resolves only {len(first.get('dialect_slugs', []))} valid canonical slugs",
         )
 
     top500 = surprisal.get("top500", [])
     c.check(isinstance(top500, list) and len(top500) == 500, f"top500 length = {len(top500)}")
+    top_quadrants: dict[str, int] = {}
     for i, row in enumerate(top500):
         ok = isinstance(row, dict) and set(row.keys()) == TOP500_KEYS
         c.check(ok, f"top500 row {i} keys differ")
@@ -980,6 +1032,12 @@ def main(argv: list[str] | None = None) -> int:
             c.check(is_num(row[key]) and float(row[key]) >= 0, f"bad top500 {key} at rank {row['rank']}")
         c.check(is_num(row["peer_agreement"]) and 0 <= float(row["peer_agreement"]) <= 1,
                 f"bad peer_agreement at rank {row['rank']}")
+        top_quadrants[row["quadrant"]] = top_quadrants.get(row["quadrant"], 0) + 1
+    c.check(
+        top_quadrants.get("Q1_DATA_BUG_CANDIDATE") == 49
+        and top_quadrants.get("Q3_LOCAL_WENBAI_OR_CONTACT") == 451,
+        f"top500 quadrant counts wrong: {top_quadrants}",
+    )
 
     qa_count_map = surprisal.get("dialect_qa_counts", {})
     sub_count_map = surprisal.get("dialect_substratum_counts", {})

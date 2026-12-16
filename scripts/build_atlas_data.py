@@ -788,15 +788,15 @@ def build_mc_values(
 
 
 def build_distances(
-    cldf_dir: Path,
+    wp4_dir: Path,
     id2slug: dict[str, str],
     modern_slugs: set[str],
 ) -> tuple[dict[str, Any], dict[str, list[float]], dict[str, list[float]]]:
     clad_labels, _, clad_mat = read_distance_tsv(
-        cldf_dir / "data" / "wp4" / "e1" / "dist_cladistic96_225.tsv"
+        wp4_dir / "e1" / "dist_cladistic96_225.tsv"
     )
     phon_labels, _, phon_mat = read_distance_tsv(
-        cldf_dir / "data" / "wp4" / "e1" / "dist_phon_broad_225.tsv"
+        wp4_dir / "e1" / "dist_phon_broad_225.tsv"
     )
     if clad_labels != phon_labels:
         raise ValueError("Cladistic and phonetic distance label orders differ")
@@ -843,7 +843,7 @@ def build_distances(
 
 
 def build_islands(
-    cldf_dir: Path,
+    wp4_dir: Path,
     lang_by_slug: dict[str, dict[str, str]],
     id2slug: dict[str, str],
     dialect_slug_set: set[str],
@@ -887,7 +887,7 @@ def build_islands(
         )
 
     attr_rows = read_tsv(
-        cldf_dir / "data" / "wp4" / "e2" / "island_homeland_attribution.tsv"
+        wp4_dir / "e2" / "island_homeland_attribution.tsv"
     )
     if len(attr_rows) != 82:
         raise ValueError(f"Expected 82 island attributions, got {len(attr_rows)}")
@@ -939,7 +939,7 @@ def build_islands(
         )
 
     stream_rows = read_tsv(
-        cldf_dir / "data" / "wp4" / "e2" / "migration_stream_summary.tsv"
+        wp4_dir / "e2" / "migration_stream_summary.tsv"
     )
     if len(stream_rows) != 11:
         raise ValueError(f"Expected 11 migration streams, got {len(stream_rows)}")
@@ -967,7 +967,7 @@ def build_islands(
 
 
 def build_diachrony(
-    cldf_dir: Path,
+    wp4_dir: Path,
     all_lang_by_slug: dict[str, dict[str, str]],
 ) -> dict[str, Any]:
     def point(
@@ -1072,7 +1072,7 @@ def build_diachrony(
     ]
 
     shift_rows = read_tsv(
-        cldf_dir / "data" / "wp4" / "e3" / "diachronic_changes_all_axes.tsv"
+        wp4_dir / "e3" / "diachronic_changes_all_axes.tsv"
     )
     if len(shift_rows) != 459:
         raise ValueError(f"Expected 459 diachronic shifts, got {len(shift_rows)}")
@@ -1104,7 +1104,7 @@ def build_diachrony(
         )
 
     example_rows = read_tsv(
-        cldf_dir / "data" / "wp4" / "e3" / "changed_char_examples.tsv"
+        wp4_dir / "e3" / "changed_char_examples.tsv"
     )
     if len(example_rows) != 70:
         raise ValueError(f"Expected 70 changed-char examples, got {len(example_rows)}")
@@ -1123,7 +1123,7 @@ def build_diachrony(
         )
 
     diffusion_rows = read_tsv(
-        cldf_dir / "data" / "wp4" / "e3" / "lexical_diffusion_regressions.tsv"
+        wp4_dir / "e3" / "lexical_diffusion_regressions.tsv"
     )
     diffusion: list[dict[str, Any]] = []
     for r in diffusion_rows:
@@ -1147,6 +1147,13 @@ def build_diachrony(
     }
 
 
+def _canonicalize_q2_reflex(reflex: str) -> str:
+    parts = str(reflex).split("|")
+    if len(parts) == 5 and parts[2] == "ɔ":
+        parts[2] = "o"
+    return "|".join(parts)
+
+
 def load_q2_substratum_groups(
     scores_path: Path,
 ) -> tuple[dict[tuple[str, str], set[str]], dict[tuple[str, str], set[str]]]:
@@ -1167,21 +1174,26 @@ def load_q2_substratum_groups(
         for row in reader:
             if row[i_quad] != "Q2_SUBSTRATUM_OR_PANHAKKA_IRREGULAR":
                 continue
-            key = (row[i_char], f"{row[i_onset]}|{row[i_rhyme]}|{row[i_tone]}")
+            key = (
+                row[i_char],
+                _canonicalize_q2_reflex(
+                    f"{row[i_onset]}|{row[i_rhyme]}|{row[i_tone]}"
+                ),
+            )
             ids[key].add(row[i_id])
             names[key].add(row[i_name])
     return ids, names
 
 
 def build_surprisal(
-    cldf_dir: Path,
+    wp4_dir: Path,
     scores_path: Path,
     id2slug: dict[str, str],
     dialect_slugs: list[str],
     dialect_slug_set: set[str],
 ) -> dict[str, Any]:
     qa_rows_raw = read_tsv(
-        cldf_dir / "data" / "wp4" / "e4" / "mcpdict_qa_verified_pr.tsv"
+        wp4_dir / "e4" / "mcpdict_qa_verified_pr.tsv"
     )
     if len(qa_rows_raw) != 189:
         raise ValueError(f"Expected 189 QA rows, got {len(qa_rows_raw)}")
@@ -1206,7 +1218,7 @@ def build_surprisal(
         )
 
     sub_raw = read_tsv(
-        cldf_dir / "data" / "wp4" / "e4" / "substratum_candidates.tsv"
+        wp4_dir / "e4" / "substratum_candidates.tsv"
     )
     if len(sub_raw) != 150:
         raise ValueError(f"Expected 150 substratum candidates, got {len(sub_raw)}")
@@ -1236,7 +1248,12 @@ def build_surprisal(
         if any(slug not in dialect_slug_set for slug in slugs):
             raise ValueError(f"Substratum slug missing from dialects for {key}")
         stratum = str(r.get("stratum") or "native")
-        if stratum not in {"native", "mandarin_modern", "mandarin_historical"}:
+        if stratum not in {
+            "native",
+            "mandarin_modern",
+            "mandarin_historical",
+            "mandarin_unattested_hist",
+        }:
             raise ValueError(f"Unexpected Q2 stratum {stratum!r} at rank {r['rank']}")
         substratum.append(
             {
@@ -1256,12 +1273,13 @@ def build_surprisal(
                 "diff_dims": str(r.get("diff_dims") or ""),
                 "mandarin_match_dims": str(r.get("mandarin_match_dims") or ""),
                 "hist_1860_1926_ipa": str(r.get("hist_1860_1926_ipa") or ""),
+                "hist_char_attested": parse_bool(r.get("hist_char_attested", "1")),
                 "hist_attested_irregular": parse_bool(r.get("hist_attested_irregular", "0")),
             }
         )
 
     top_raw = read_tsv(
-        cldf_dir / "data" / "wp4" / "e4" / "top500_surprisal_audit.tsv"
+        wp4_dir / "e4" / "top500_surprisal_audit.tsv"
     )
     if len(top_raw) != 500:
         raise ValueError(f"Expected 500 top-500 audit rows, got {len(top_raw)}")
@@ -1313,6 +1331,11 @@ def main(argv: Iterable[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Build HakkaAtlas static JSON bundle")
     parser.add_argument("--cldf-dir", default="../hakka-cldf", help="Path to hakka-cldf repo")
     parser.add_argument(
+        "--wp4-dir",
+        default=None,
+        help="Optional path to WP4 data directory (defaults to --cldf-dir/data/wp4)",
+    )
+    parser.add_argument(
         "--sqlite-path",
         default="../hakka/python/src/pyhakka/data/hakka.sqlite3",
         help="Path to hakka.sqlite3",
@@ -1326,6 +1349,11 @@ def main(argv: Iterable[str] | None = None) -> int:
     args = parser.parse_args(list(argv) if argv is not None else None)
 
     cldf_dir = resolve_path(args.cldf_dir)
+    wp4_dir = (
+        resolve_path(args.wp4_dir)
+        if args.wp4_dir
+        else cldf_dir / "data" / "wp4"
+    )
     sqlite_path = resolve_path(args.sqlite_path)
     out_dir = resolve_path(args.out_dir)
     scores_path = (
@@ -1335,6 +1363,8 @@ def main(argv: Iterable[str] | None = None) -> int:
     )
     if not cldf_dir.is_dir():
         raise SystemExit(f"CLDF directory not found: {args.cldf_dir}")
+    if not wp4_dir.is_dir():
+        raise SystemExit(f"WP4 data directory not found: {args.wp4_dir or wp4_dir}")
     if not sqlite_path.is_file():
         raise SystemExit(f"SQLite database not found: {args.sqlite_path}")
     if not scores_path.is_file():
@@ -1371,7 +1401,7 @@ def main(argv: Iterable[str] | None = None) -> int:
 
         # Delta scores (225 modern)
         delta_rows = read_tsv(
-            cldf_dir / "data" / "wp4" / "e1" / "delta_scores_225.tsv"
+            wp4_dir / "e1" / "delta_scores_225.tsv"
         )
         delta_by_slug: dict[str, dict[str, Any]] = {}
         for r in delta_rows:
@@ -1387,7 +1417,7 @@ def main(argv: Iterable[str] | None = None) -> int:
 
         # Distances + MDS
         distances, mds_clad_by_slug, mds_phon_by_slug = build_distances(
-            cldf_dir, id2slug, modern_slugs
+            wp4_dir, id2slug, modern_slugs
         )
 
         # Dialects
@@ -1443,10 +1473,10 @@ def main(argv: Iterable[str] | None = None) -> int:
         if any(str(s).startswith("ty_") or str(t) == "tongyong" for s, t in corr.items()):
             raise ValueError("Restricted tongyong entries leaked into dialects")
 
-        islands = build_islands(cldf_dir, lang_by_slug, id2slug, dialect_slug_set)
-        diachrony = build_diachrony(cldf_dir, all_lang_by_slug)
+        islands = build_islands(wp4_dir, lang_by_slug, id2slug, dialect_slug_set)
+        diachrony = build_diachrony(wp4_dir, all_lang_by_slug)
         surprisal = build_surprisal(
-            cldf_dir,
+            wp4_dir,
             scores_path,
             id2slug,
             dialect_order,

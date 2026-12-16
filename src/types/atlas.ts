@@ -344,7 +344,11 @@ export interface QAAnomalyRow {
   confidence: string;
 }
 
-export type Q2Stratum = "native" | "mandarin_modern" | "mandarin_historical";
+export type Q2Stratum =
+  | "native"
+  | "mandarin_modern"
+  | "mandarin_historical"
+  | "mandarin_unattested_hist";
 
 export interface SubstratumRow {
   rank: number;
@@ -362,6 +366,7 @@ export interface SubstratumRow {
   diff_dims: string;
   mandarin_match_dims: string;
   hist_1860_1926_ipa: string;
+  hist_char_attested?: boolean;
   hist_attested_irregular: boolean;
   stratum: Q2Stratum;
 }

@@ -1065,6 +1065,12 @@ describe("DialectInspector — activeCharContext reading spotlight", () => {
     expect(chaoHtml).toContain("ŋ̍¹¹");
     expect(chaoHtml).toContain("IPA ŋ̍2");
     expect(chaoHtml).toContain("H++ ng2");
+    if (meixian.q_clad !== null) {
+      expect(chaoHtml).toContain(`>${meixian.q_clad.toFixed(4)}</div>`);
+    }
+    if (meixian.q_phon !== null) {
+      expect(chaoHtml).toContain(`>${meixian.q_phon.toFixed(4)}</div>`);
+    }
   });
 
   it("renders an unattested fallback when the dialect has no reading", () => {
@@ -1143,6 +1149,14 @@ describe("Data bundle — structural sanity", () => {
       } else {
         expect(Array.isArray(d.mds_clad)).toBe(true);
         expect(Array.isArray(d.mds_phon)).toBe(true);
+        for (const key of ["delta_clad", "delta_phon", "q_clad", "q_phon"] as const) {
+          const val = d[key];
+          expect(typeof val).toBe("number");
+          if (typeof val === "number") {
+            expect(val).toBeGreaterThanOrEqual(0);
+            expect(val).toBeLessThanOrEqual(1);
+          }
+        }
         if (Array.isArray(d.mds_clad) && d.mds_clad.every(Number.isFinite)) {
           modernWithMdsClad += 1;
         }
@@ -1229,53 +1243,86 @@ describe("Data bundle — structural sanity", () => {
       native: 0,
       mandarin_modern: 0,
       mandarin_historical: 0,
+      mandarin_unattested_hist: 0,
     };
     for (const row of surprisal.substratum) {
       for (const s of row.dialect_slugs) expect(dialectSet.has(s)).toBe(true);
       expect(Number.isFinite(row.mean_mc_surp)).toBe(true);
       expect(Number.isFinite(row.mean_peer_surp)).toBe(true);
-      expect(["native", "mandarin_modern", "mandarin_historical"]).toContain(row.stratum);
+      expect([
+        "native",
+        "mandarin_modern",
+        "mandarin_historical",
+        "mandarin_unattested_hist",
+      ]).toContain(row.stratum);
       expect(row.stratum in stratumCounts).toBe(true);
       expect(typeof row.mandarin_pinyin).toBe("string");
       expect(row.mandarin_pinyin.length).toBeGreaterThan(0);
+      expect(typeof row.hist_char_attested).toBe("boolean");
       expect(typeof row.hist_attested_irregular).toBe("boolean");
       if (row.stratum in stratumCounts) stratumCounts[row.stratum] += 1;
     }
-    expect(stratumCounts.native).toBe(52);
-    expect(stratumCounts.mandarin_modern).toBe(23);
-    expect(stratumCounts.mandarin_historical).toBe(75);
+    expect(stratumCounts.native).toBe(43);
+    expect(stratumCounts.mandarin_modern).toBe(16);
+    expect(stratumCounts.mandarin_historical).toBe(91);
+    expect(stratumCounts.mandarin_unattested_hist).toBe(0);
+    for (const collisionChar of ["台", "卤", "发", "几"]) {
+      expect(surprisal.substratum.some((row) => row.char === collisionChar)).toBe(false);
+    }
+    const mandarinModernRows = surprisal.substratum.filter(
+      (row) => row.stratum === "mandarin_modern",
+    );
+    expect(mandarinModernRows).toHaveLength(16);
+    for (const row of mandarinModernRows) {
+      expect(row.hist_char_attested).toBe(true);
+      expect(row.hist_attested_irregular).toBe(false);
+    }
     const substratumByRank = new Map(surprisal.substratum.map((row) => [row.rank, row]));
     for (const [rank, char] of [
       [1, "拖"],
-      [2, "摸"],
-      [3, "跳"],
+      [2, "打"],
+      [3, "缸"],
+      [4, "摸"],
+      [5, "譜"],
+      [6, "慌"],
     ] as const) {
       const row = substratumByRank.get(rank);
       expect(row?.char).toBe(char);
       expect(row?.stratum).toBe("mandarin_historical");
+      expect(row?.hist_char_attested).toBe(true);
       expect(row?.hist_attested_irregular).toBe(true);
     }
     for (const [rank, char] of [
-      [18, "拼"],
-      [25, "估"],
-      [26, "礦"],
-      [55, "杉"],
+      [9, "謎"],
+      [31, "礦"],
+      [44, "闖"],
+      [55, "拼"],
+      [63, "估"],
+      [79, "棵"],
     ] as const) {
       const row = substratumByRank.get(rank);
       expect(row?.char).toBe(char);
       expect(row?.stratum).toBe("mandarin_modern");
+      expect(row?.hist_char_attested).toBe(true);
       expect(row?.hist_attested_irregular).toBe(false);
     }
     for (const [rank, char] of [
-      [6, "母"],
-      [7, "蚊"],
-      [11, "褲"],
-      [78, "杉"],
+      [24, "爸"],
+      [26, "蚊"],
+      [27, "猫"],
+      [28, "母"],
+      [29, "箍"],
+      [34, "梯"],
+      [45, "鳥"],
+      [47, "聾"],
+      [69, "褲"],
+      [137, "杉"],
     ] as const) {
       const row = substratumByRank.get(rank);
       expect(row?.char).toBe(char);
       expect(row?.stratum).toBe("native");
     }
+    expect(new Set(surprisal.qa_rows.map((row) => row.tsv_file)).size).toBe(66);
     for (const row of surprisal.qa_rows) {
       expect(dialectSet.has(row.dialect_slug)).toBe(true);
       expect(typeof row.raw_cell).toBe("string");
@@ -1287,6 +1334,8 @@ describe("Data bundle — structural sanity", () => {
       expect(Number.isFinite(row.surp_mc)).toBe(true);
       expect(Number.isFinite(row.surp_peer)).toBe(true);
     }
+    expect(surprisal.top500.filter((row) => row.quadrant.startsWith("Q1")).length).toBe(49);
+    expect(surprisal.top500.filter((row) => row.quadrant.startsWith("Q3")).length).toBe(451);
 
     // Character index + shard lookup (魚 and 侯).
     expect(charIndex.shards).toBe(128);
@@ -1608,35 +1657,70 @@ describe("SurprisalPanel — Q2 Mandarin stratification", () => {
     onFlyTo: vi.fn(),
   });
 
-  it("renders 4 stratum pills, Mandarin & historical evidence for 拖 (rank 1)", () => {
+  it("renders stratum pills, Mandarin & historical evidence for 拖 (rank 1)", () => {
     const html = renderToStaticMarkup(createElement(SurprisalPanel, baseProps(1)));
     expect(html).toContain("全部");
     expect(html).toContain("固有底層");
     expect(html).toContain("現代推普");
     expect(html).toContain("官話／普推");
-    for (const count of ["(150)", "(52)", "(23)", "(75)"]) {
+    for (const count of ["(150)", "(43)", "(16)", "(91)"]) {
       expect(html).toContain(count);
     }
+    expect(html).not.toContain("(0)");
+    expect(html).not.toContain("歷史未見");
     expect(html).toContain("普通話對照");
     expect(html).toContain("tuō");
     expect(html).toContain("1900梅惠");
     expect(html).not.toContain("NaN");
   });
 
-  it("renders Putonghua-stratum evidence for 礦 (rank 26)", () => {
+  it("renders Putonghua-stratum evidence for 礦 (rank 31) and 謎 (rank 9)", () => {
+    const kuangHtml = renderToStaticMarkup(createElement(SurprisalPanel, baseProps(31)));
+    expect(kuangHtml).toContain("現代推普");
+    expect(kuangHtml).toContain("kuàng");
+    expect(kuangHtml).toContain("1900梅惠");
+    expect(kuangHtml).toContain("僅錄非普通話");
+    expect(kuangHtml).not.toContain("NaN");
+
+    const miHtml = renderToStaticMarkup(createElement(SurprisalPanel, baseProps(9)));
+    expect(miHtml).toContain("現代推普");
+    expect(miHtml).toContain("mí");
+    expect(miHtml).toContain("1900梅惠");
+    expect(miHtml).toContain("僅錄非普通話");
+    expect(miHtml).not.toContain("NaN");
+  });
+
+  it("renders native-stratum evidence for 蚊 (rank 26)", () => {
     const html = renderToStaticMarkup(createElement(SurprisalPanel, baseProps(26)));
-    expect(html).toContain("現代推普");
-    expect(html).toContain("kuàng");
-    expect(html).toContain("1860–1926 歷史文獻未見此異讀");
+    expect(html).toContain("固有底層");
+    expect(html).toContain("wén");
+    expect(html).toContain("偏離中古且異於現代普通話");
     expect(html).not.toContain("NaN");
   });
 
-  it("renders native-stratum evidence for 蚊 (rank 7)", () => {
-    const html = renderToStaticMarkup(createElement(SurprisalPanel, baseProps(7)));
-    expect(html).toContain("固有底層");
-    expect(html).toContain("wén");
-    expect(html).toContain("偏離中古且不合現代普通話");
-    expect(html).not.toContain("NaN");
+  it("shows the historically unattested quarantine pill only when populated", () => {
+    const hiddenHtml = renderToStaticMarkup(createElement(SurprisalPanel, baseProps(null)));
+    expect(hiddenHtml).not.toContain("歷史未見");
+
+    const withUnattested: SurprisalFile = {
+      ...surprisal,
+      substratum: surprisal.substratum.map((row, idx) =>
+        idx === 0
+          ? {
+              ...row,
+              stratum: "mandarin_unattested_hist" as const,
+              hist_char_attested: false,
+              hist_attested_irregular: false,
+            }
+          : row,
+      ),
+    };
+    const shownHtml = renderToStaticMarkup(
+      createElement(SurprisalPanel, { ...baseProps(1), surprisal: withUnattested }),
+    );
+    expect(shownHtml).toContain("歷史未見");
+    expect(shownHtml).toContain("(1)");
+    expect(shownHtml).not.toContain("NaN");
   });
 
   it("filters Q2 list rows and counter by stratum pills", async () => {
@@ -1663,17 +1747,32 @@ describe("SurprisalPanel — Q2 Mandarin stratification", () => {
       await act(async () => {
         findPill("固有底層").dispatchEvent(new MouseEvent("click", { bubbles: true }));
       });
-      expect(host.textContent).toContain("52 / 150");
+      expect(host.textContent).toContain("43 / 150");
+      expect(host.textContent).toContain("爸");
       expect(host.textContent).toContain("母");
       expect(host.textContent).toContain("蚊");
+      expect(host.textContent).toContain("梯");
       expect(host.textContent).not.toContain("拖");
 
       await act(async () => {
         findPill("現代推普").dispatchEvent(new MouseEvent("click", { bubbles: true }));
       });
-      expect(host.textContent).toContain("23 / 150");
+      expect(host.textContent).toContain("16 / 150");
+      expect(host.textContent).toContain("謎");
       expect(host.textContent).toContain("拼");
       expect(host.textContent).toContain("礦");
+      expect(host.textContent).toContain("闖");
+      expect(host.textContent).not.toContain("拖");
+
+      await act(async () => {
+        findPill("官話／普推").dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      });
+      expect(host.textContent).toContain("91 / 150");
+      expect(host.textContent).toContain("拖");
+      expect(host.textContent).toContain("打");
+      expect(host.textContent).toContain("缸");
+      expect(host.textContent).toContain("摸");
+      expect(host.textContent).not.toContain("謎");
     } finally {
       await act(async () => {
         root.unmount();
@@ -1731,6 +1830,7 @@ describe("AboutModal & TopBar About trigger", () => {
     expect(htmlZh).toContain("17,775");
     expect(htmlZh).toContain("105");
     expect(htmlZh).toContain("189 + 150");
+    expect(htmlZh).toContain("43 條固有底層");
     expect(htmlZh).toContain("五大探索模式");
     expect(htmlZh).toContain("DataV.GeoAtlas");
     expect(htmlZh).toContain("https://github.com/HakkaCL/Hakka-CLDF");
@@ -1747,6 +1847,7 @@ describe("AboutModal & TopBar About trigger", () => {
       })
     );
     expect(htmlEn).toContain("Digital Linguistic Atlas of Hakka");
+    expect(htmlEn).toContain("43 native/archaic");
     expect(htmlEn).toContain("Five Exploration Modes");
     expect(htmlEn).toContain("Factual-Only Copyright Firewall");
     expect(htmlEn).toContain("Copy BibTeX");

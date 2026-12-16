@@ -3,8 +3,8 @@
  *
  * Sub-mode A · Focal Affinity: searchable focal dialect selector, cladistic /
  * phonetic metric toggle, Top-K geodesic affinity arc slider, continuous
- * mineral distance ramp legend, NeighborNet δ & Q badges, expandable MdsScatter
- * card, and ranked Top-K nearest kin list.
+ * mineral distance ramp legend, Holland (2002) δ & Gray (2010) Q-residual
+ * badges, expandable MdsScatter card, and ranked Top-K nearest kin list.
  *
  * Sub-mode B · 82 Migration Islands & Founder Attribution (Paper E2): strict
  * island toggle, migration-stream filter pills, homeland-coloured migration
@@ -597,7 +597,12 @@ export function PhylogenyPanel({
                   {focalDelta !== null ? focalDelta.toFixed(4) : "—"}
                 </div>
                 <div className="mt-1 text-[8.5px] text-ink-muted">
-                  NeighborNet δ · {pickLang(lang, "樹狀誤差", "treelikeness error")}
+                  Holland (2002) δ ·{" "}
+                  {pickLang(
+                    lang,
+                    "四元組樹狀性（愈高愈網狀）",
+                    "quartet treelikeness (higher = reticulate)"
+                  )}
                 </div>
               </div>
               <div className="rounded-xl border border-paper-border bg-paper-elevated/90 p-2.5">
@@ -608,7 +613,12 @@ export function PhylogenyPanel({
                   {focalQ !== null ? focalQ.toFixed(4) : "—"}
                 </div>
                 <div className="mt-1 text-[8.5px] text-ink-muted">
-                  Q-residual · {pickLang(lang, "四點殘差", "four-point residual")}
+                  Gray (2010) Q-residual ·{" "}
+                  {pickLang(
+                    lang,
+                    "平均歸一四點殘差（愈高愈網狀）",
+                    "mean-1-rescaled four-point residual (higher = reticulate)"
+                  )}
                 </div>
               </div>
             </section>

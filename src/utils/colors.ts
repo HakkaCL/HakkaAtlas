@@ -95,11 +95,12 @@ export const QUADRANT_COLORS: Record<string, string> = {
   NORMAL: "#8E97A4",
 };
 
-/** Q2 pan-Hakka irregular strata — three mineral pigments. */
+/** Q2 pan-Hakka irregular strata — three mineral pigments plus slate quarantine. */
 export const Q2_STRATUM_COLORS: Record<Q2Stratum, string> = {
-  native: "#2A7B68",              // malachite — pan-Hakka native / archaic
-  mandarin_modern: "#C48324",     // ochre — modern Putonghua infiltration
-  mandarin_historical: "#244C6E", // indigo — historical Guanhua / Mandarin-aligned
+  native: "#2A7B68",                  // malachite — pan-Hakka native / archaic
+  mandarin_modern: "#C48324",         // ochre — modern Putonghua source hypothesis
+  mandarin_historical: "#244C6E",     // indigo — historical Guanhua / Mandarin-aligned
+  mandarin_unattested_hist: "#6B7280", // muted slate — quarantined, historically unattested
 };
 
 /** Resolve a Q2 stratum to its pigment (fallback: native malachite). */

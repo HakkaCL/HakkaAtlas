@@ -87,8 +87,8 @@ const PAD_R = 12;
 const PAD_T = 12;
 const PAD_B = 34;
 
-const X_MIN = 18;
-const X_MAX = 54;
+const X_MIN = 16;
+const X_MAX = 60;
 const Y_MIN = 20;
 const Y_MAX = 30;
 
