@@ -12,9 +12,6 @@ export const DISPLAY_SCHEME_OPTIONS: readonly DisplayScheme[] = [
 
 export const DEFAULT_DISPLAY_SCHEME: DisplayScheme = "hpp";
 
-/** Character-mode point labels always prefer the H++ reading. */
-export const PREFERRED_MAP_LABEL_SCHEME: DisplayScheme = "hpp";
-
 /** Advance the one-tap mobile scheme switcher in display order. */
 export function nextDisplayScheme(scheme: DisplayScheme): DisplayScheme {
   const index = DISPLAY_SCHEME_OPTIONS.indexOf(scheme);

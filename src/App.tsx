@@ -57,10 +57,7 @@ import {
 } from "./utils/colors";
 import { REGION_PRESET_BY_KEY, computeConvexHull } from "./utils/geo";
 import { applyDialectPointPriority } from "./utils/dialects";
-import {
-  DEFAULT_DISPLAY_SCHEME,
-  PREFERRED_MAP_LABEL_SCHEME,
-} from "./utils/scheme";
+import { DEFAULT_DISPLAY_SCHEME } from "./utils/scheme";
 import type { SoundLookupSeed } from "./utils/charLookup";
 import {
   getPairwiseDistance,
@@ -595,13 +592,11 @@ export function App(): JSX.Element {
         slug: d.slug,
         lat: d.lat,
         lon: d.lon,
-        // Character mode labels the point with its local reading rather than
-        // the place name, preferring H++ (falling back to IPA when H++ is
-        // missing). Empty labels are filtered out of the symbol layer, so
-        // points without a reading stay unlabeled.
-        label: reading
-          ? formatReadingLabel(reading, PREFERRED_MAP_LABEL_SCHEME, d.tones)
-          : "",
+        // Character mode labels the point with its local reading (following
+        // the active display scheme, H++ by default) rather than the place
+        // name. Empty labels are filtered out of the symbol layer, so points
+        // without a reading stay unlabeled.
+        label: reading ? formatReadingLabel(reading, charScheme, d.tones) : "",
         tooltipTitle: d.name_trad,
         tooltipSubtitle: `${subgroupText(lang, d)} · ${d.location}`,
       };

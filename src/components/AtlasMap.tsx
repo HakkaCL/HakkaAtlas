@@ -31,6 +31,13 @@ import {
 } from "../utils/geo";
 import { withAlpha } from "../utils/colors";
 import { buildPointsCollection } from "../utils/mapPoints";
+import {
+  READING_LABEL_CANVAS_FONT,
+  READING_LABEL_IMAGE_PIXEL_RATIO,
+  READING_LABEL_IMAGE_PREFIX,
+  readingLabelImageId,
+  renderReadingLabelImage,
+} from "../utils/readingLabels";
 
 /* ------------------------------------------------------------------ */
 /*  Constants                                                          */
@@ -364,13 +371,11 @@ const POINT_LAYER: LayerSpecification = {
 };
 
 const PLACE_LABEL_FONT = ["Noto Serif TC", "Songti TC", "sans-serif"];
-const READING_LABEL_FONT = ["HakkaAtlas IPA", ...PLACE_LABEL_FONT];
 
 /**
- * Point labels live in the WebGL symbol layer so MapLibre's own collision
+ * Place-name labels live in the WebGL symbol layer so MapLibre's own collision
  * detection declutters them as the camera moves, and so the same labels are
- * captured by getCanvas() when the atlas is exported as PNG. Character-mode
- * labels are local readings (H++/IPA); other modes label place names.
+ * captured by getCanvas() when the atlas is exported as PNG.
  * Curated tiers arrive with a larger sortKey, so they win label placement
  * over co-located MCPDict corpus points.
  */
@@ -412,6 +417,40 @@ const PLACE_LABEL_LAYER: LayerSpecification = {
   },
 };
 
+/**
+ * Character-mode labels are pre-rendered reading images (see
+ * utils/readingLabels.ts): browser text shaping keeps IPA combining marks
+ * intact while this symbol layer still provides collision decluttering.
+ */
+const READING_LABEL_LAYER: LayerSpecification = {
+  id: "dialect-reading-labels",
+  type: "symbol",
+  source: "dialect-points",
+  filter: ["!=", ["get", "label"], ""],
+  layout: {
+    "icon-image": ["concat", READING_LABEL_IMAGE_PREFIX, ["get", "label"]],
+    "icon-size": [
+      "interpolate",
+      ["linear"],
+      ["zoom"],
+      3.5,
+      0.75,
+      5.8,
+      0.875,
+      8,
+      0.96,
+      11,
+      1.08,
+    ],
+    "icon-anchor": "top",
+    "icon-offset": [0, 2],
+    "icon-padding": 2,
+    "icon-allow-overlap": false,
+    "icon-ignore-placement": false,
+    "symbol-sort-key": ["-", 1000, ["get", "sortKey"]],
+  },
+};
+
 const OVERLAY_LAYERS: LayerSpecification[] = [
   ISOGLOSS_FILL_LAYER,
   ISOGLOSS_LINE_LAYER,
@@ -420,6 +459,7 @@ const OVERLAY_LAYERS: LayerSpecification[] = [
   POINT_RING_LAYER,
   POINT_LAYER,
   PLACE_LABEL_LAYER,
+  READING_LABEL_LAYER,
 ];
 
 /* ------------------------------------------------------------------ */
@@ -580,6 +620,7 @@ export function AtlasMap({
   const onHoverRef = useRef(onHoverDialect);
   const showPlaceLabelsRef = useRef(showPlaceLabels);
   const pointLabelKindRef = useRef(pointLabelKind);
+  const readingLabelImageIdsRef = useRef<Set<string>>(new Set());
   basemapRef.current = basemap;
   langRef.current = lang;
   compactRef.current = compact;
@@ -716,17 +757,17 @@ export function AtlasMap({
       for (const layer of OVERLAY_LAYERS) {
         map.addLayer(layer);
       }
-      map.setLayoutProperty(
-        PLACE_LABEL_LAYER.id,
-        "text-font",
-        pointLabelKindRef.current === "reading"
-          ? READING_LABEL_FONT
-          : PLACE_LABEL_FONT,
-      );
+      const showLabels = showPlaceLabelsRef.current;
+      const readingLabels = pointLabelKindRef.current === "reading";
       map.setLayoutProperty(
         PLACE_LABEL_LAYER.id,
         "visibility",
-        showPlaceLabelsRef.current ? "visible" : "none",
+        showLabels && !readingLabels ? "visible" : "none",
+      );
+      map.setLayoutProperty(
+        READING_LABEL_LAYER.id,
+        "visibility",
+        "none",
       );
       applyBasemapTheme(map, basemapRef.current, compactRef.current);
 
@@ -736,6 +777,7 @@ export function AtlasMap({
       // The label is a larger click target than its tiny marker; use the same
       // selection handler so clicking a point label opens that dialect too.
       map.on("click", "dialect-place-labels", handlePointClick);
+      map.on("click", "dialect-reading-labels", handlePointClick);
 
       setLoaded(true);
     });
@@ -898,15 +940,92 @@ export function AtlasMap({
     if (!map || !loaded) return;
     map.setLayoutProperty(
       PLACE_LABEL_LAYER.id,
-      "text-font",
-      pointLabelKind === "reading" ? READING_LABEL_FONT : PLACE_LABEL_FONT,
-    );
-    map.setLayoutProperty(
-      PLACE_LABEL_LAYER.id,
       "visibility",
-      showPlaceLabels ? "visible" : "none",
+      showPlaceLabels && pointLabelKind !== "reading" ? "visible" : "none",
     );
   }, [loaded, pointLabelKind, showPlaceLabels]);
+
+  /* ---------------------------------------------------------------- */
+  /*  Build/recycle the canvas-rendered character-reading label images */
+  /* ---------------------------------------------------------------- */
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !loaded) return;
+
+    if (pointLabelKind !== "reading") {
+      map.setLayoutProperty(READING_LABEL_LAYER.id, "visibility", "none");
+      for (const id of Array.from(readingLabelImageIdsRef.current)) {
+        if (map.hasImage(id)) map.removeImage(id);
+      }
+      readingLabelImageIdsRef.current.clear();
+      return;
+    }
+
+    const labels = Array.from(
+      new Set(
+        pointsFc.features
+          .map((feature) => String(feature.properties?.label ?? ""))
+          .filter((label) => label.length > 0),
+      ),
+    );
+    const currentIds = readingLabelImageIdsRef.current;
+    const imagesReady =
+      currentIds.size === labels.length &&
+      labels.every((label) => map.hasImage(readingLabelImageId(label)));
+
+    if (imagesReady) {
+      map.setLayoutProperty(
+        READING_LABEL_LAYER.id,
+        "visibility",
+        showPlaceLabels ? "visible" : "none",
+      );
+      return;
+    }
+
+    map.setLayoutProperty(READING_LABEL_LAYER.id, "visibility", "none");
+    let cancelled = false;
+
+    const syncImages = async () => {
+      if (typeof document !== "undefined" && document.fonts?.load) {
+        try {
+          await document.fonts.load(READING_LABEL_CANVAS_FONT, labels.join(" "));
+        } catch {
+          /* fall back to the available font stack */
+        }
+      }
+      if (cancelled) return;
+
+      const nextIds = new Set<string>();
+      for (const label of labels) {
+        const id = readingLabelImageId(label);
+        nextIds.add(id);
+        if (map.hasImage(id)) continue;
+        const image = renderReadingLabelImage(label);
+        if (image) {
+          map.addImage(id, image, { pixelRatio: READING_LABEL_IMAGE_PIXEL_RATIO });
+        }
+      }
+
+      for (const id of Array.from(readingLabelImageIdsRef.current)) {
+        if (nextIds.has(id)) continue;
+        if (map.hasImage(id)) map.removeImage(id);
+        readingLabelImageIdsRef.current.delete(id);
+      }
+      for (const id of nextIds) readingLabelImageIdsRef.current.add(id);
+      map.setLayoutProperty(
+        READING_LABEL_LAYER.id,
+        "visibility",
+        showPlaceLabels ? "visible" : "none",
+      );
+      map.triggerRepaint();
+    };
+
+    void syncImages();
+    return () => {
+      cancelled = true;
+    };
+  }, [loaded, pointLabelKind, pointsFc, showPlaceLabels]);
 
   /* ---------------------------------------------------------------- */
   /*  Tooltip positioning (cursor-tracking or projected external)     */

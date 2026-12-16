@@ -42,9 +42,12 @@ import {
 import {
   DEFAULT_DISPLAY_SCHEME,
   DISPLAY_SCHEME_OPTIONS,
-  PREFERRED_MAP_LABEL_SCHEME,
   nextDisplayScheme,
 } from "../utils/scheme";
+import {
+  READING_LABEL_IMAGE_PREFIX,
+  readingLabelImageId,
+} from "../utils/readingLabels";
 import {
   REGION_PRESETS,
   REGION_PRESET_BY_KEY,
@@ -1400,7 +1403,6 @@ describe("Display scheme order & character-reading map labels", () => {
   it("puts H++ first, IPA second and uses H++ as the default scheme", () => {
     expect(DISPLAY_SCHEME_OPTIONS).toEqual(["hpp", "ipa", "ipa_value"]);
     expect(DEFAULT_DISPLAY_SCHEME).toBe("hpp");
-    expect(PREFERRED_MAP_LABEL_SCHEME).toBe("hpp");
     expect(nextDisplayScheme("hpp")).toBe("ipa");
     expect(nextDisplayScheme("ipa")).toBe("ipa_value");
     expect(nextDisplayScheme("ipa_value")).toBe("hpp");
@@ -1413,6 +1415,11 @@ describe("Display scheme order & character-reading map labels", () => {
 
     const noHpp: CompactReading = ["", "ŋ̍2", "∅", "ŋ̍", "∅", "2", ""];
     expect(formatReadingLabel(noHpp, "hpp", tones)).toBe("ŋ̍2");
+  });
+
+  it("keeps distinct canvas-image ids for reading labels with IPA marks", () => {
+    expect(readingLabelImageId("ŋ̍2")).toBe(`${READING_LABEL_IMAGE_PREFIX}ŋ̍2`);
+    expect(readingLabelImageId("ŋ̍2")).not.toBe(readingLabelImageId("ŋ2"));
   });
 });
 
