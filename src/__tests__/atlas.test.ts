@@ -1199,6 +1199,15 @@ describe("Data bundle — structural sanity", () => {
 
     // Islands / Paper E2.
     expect(islands.homelands).toHaveLength(7);
+    // The seven NNLS components are not the same thing as the six that win
+    // Top-1 on the 82 targets: Tonggui has no top-1 target but still carries
+    // admixture weight and stays in the model basis.
+    const top1Homelands = new Set(islands.attributions.map((a) => a.top1_homeland));
+    expect(top1Homelands.size).toBe(6);
+    expect(islands.homelands.map((h) => h.key).filter((key) => !top1Homelands.has(key))).toEqual([
+      "tonggui",
+    ]);
+    expect(islands.attributions.some((a) => (a.weights.tonggui?.[0] ?? 0) > 0.05)).toBe(true);
     expect(islands.attributions).toHaveLength(manifest.island_attributions);
     expect(manifest.island_attributions).toBe(82);
     expect(islands.attributions.filter((a) => a.is_strict_island)).toHaveLength(42);

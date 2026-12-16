@@ -1024,7 +1024,7 @@ export function App(): JSX.Element {
       strokeWidth: 2.2,
       tooltipTitle: lang === "en" ? `${h.name_en} (${h.name_zh})` : `${h.name_zh}（${h.name_en}）`,
       tooltipSubtitle: pickLang(lang, "祖源地質心 · Homeland centroid", "Ancestral homeland centroid"),
-      tooltipBadge: pickLang(lang, "七原鄉之一", "One of 7 homelands"),
+      tooltipBadge: pickLang(lang, "NNLS 祖源成分之一", "One of 7 NNLS admixture components"),
       tooltipValue: `${top1Counts.get(h.key) ?? 0} ${pickLang(lang, "點第一祖源", "top-1 attributions")}`,
       tooltipExtra: `${h.lat.toFixed(2)}°N, ${h.lon.toFixed(2)}°E`,
       categoryKey: "homeland",

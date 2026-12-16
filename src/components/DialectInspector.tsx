@@ -845,7 +845,7 @@ export function DialectInspector({
         <div className="px-3.5 py-3 pb-6 md:px-4 md:py-3.5 md:pb-5">
         {tab === "overview" && (
           <div className="space-y-4">
-            {/* 7-Homeland ancestral mixture */}
+            {/* NNLS ancestral mixture */}
             {attribution && (
               <section className="rounded-xl border border-paper-border bg-paper/65 p-3">
                 <div className="flex items-start justify-between gap-2">

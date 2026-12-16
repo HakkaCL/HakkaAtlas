@@ -8,7 +8,7 @@
  *
  * Sub-mode B · 82 Migration Islands & Founder Attribution (Paper E2): strict
  * island toggle, migration-stream filter pills, homeland-coloured migration
- * arcs toggle, 7-homeland legend and stream summary cards with median
+ * arcs toggle, NNLS-component legend and stream summary cards with median
  * displacement, founder retention and Mandarin/Yue/Min contact profiles.
  */
 import { useMemo, useState } from "react";
@@ -348,7 +348,7 @@ export function PhylogenyPanel({
               {pickLang(lang, "方言島溯源", "82 Islands")}
             </span>
             <span className="mt-0.5 block pl-4 text-[9px] opacity-75">
-              {pickLang(lang, "七原鄉祖源 · 遷徙支流", "7 homelands · migration streams")}
+              {pickLang(lang, "6 個 Top-1 祖源 · 遷徙支流", "6 top-1 homelands · migration streams")}
             </span>
           </button>
         </div>
@@ -920,7 +920,7 @@ export function PhylogenyPanel({
               </div>
             </section>
 
-            {/* Migration arcs toggle + 7-homeland legend */}
+            {/* Migration arcs toggle + NNLS-component legend */}
             <section className="rounded-xl border border-paper-border bg-paper-elevated/90 p-3">
               <button
                 type="button"
@@ -956,7 +956,10 @@ export function PhylogenyPanel({
 
               <div className="mt-2.5 border-t border-paper-border/70 pt-2.5">
                 <div className="atlas-eyebrow mb-1.5">
-                  {pickLang(lang, "七原鄉祖源圖例", "7 ancestral homelands")}
+                  {pickLang(lang, "NNLS 祖源成分（7）", "NNLS admixture components (7)")}
+                  <span className="ml-1 font-sans text-[8.5px] font-normal normal-case tracking-normal text-ink-muted">
+                    {pickLang(lang, "· 數字為 Top-1 歸屬數", "· number = top-1 assignments")}
+                  </span>
                 </div>
                 <div className="grid grid-cols-2 gap-x-2 gap-y-1">
                   {islands.homelands.map((h) => (
@@ -979,6 +982,13 @@ export function PhylogenyPanel({
                     </div>
                   ))}
                 </div>
+                <p className="mt-1.5 text-[9px] leading-snug text-ink-muted">
+                  {pickLang(
+                    lang,
+                    "數字為目前篩選下的 Top-1 歸屬數；7 個候選成分都在 NNLS 基底中，Top-1 為 0 不等於權重為 0。",
+                    "Numbers are top-1 assignments under the current filter; all seven candidate components stay in the NNLS basis, and zero top-1 does not mean zero weight."
+                  )}
+                </p>
               </div>
             </section>
 
